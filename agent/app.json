@@ -1,0 +1,9 @@
+{
+  "pages": [
+    "pages/check/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "CES Navigator"
+  },
+  "permissions": ["CAMERA"]
+}
