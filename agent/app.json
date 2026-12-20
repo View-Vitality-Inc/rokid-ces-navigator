@@ -2,6 +2,7 @@
   "pages": [
     "pages/navigate/index",
     "pages/locate/index",
+    "pages/find/index",
     "pages/check/index"
   ],
   "window": {

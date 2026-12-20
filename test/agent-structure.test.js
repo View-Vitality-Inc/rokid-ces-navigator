@@ -17,7 +17,9 @@ for (const rel of [
   'pages/check/index.ink',
   'pages/navigate/index.ink',
   'pages/locate/index.ink',
+  'pages/find/index.ink',
   'lib/locate.js',
+  'lib/find.js',
   'lib/device-check.js',
   'lib/navcore.js',
   'lib/trip.js',
@@ -31,6 +33,14 @@ for (const rel of [
 const app = JSON.parse(read('app.json'));
 assert.equal(app.pages[0], 'pages/navigate/index');
 assert.ok(app.pages.includes('pages/locate/index'));
+assert.ok(app.pages.includes('pages/find/index'));
+
+const find = readDef('pages/find/index.ink');
+assert.match(find.def.description, /Searches CES exhibitors/);
+assert.equal(find.def.schema.data.properties.query.type, 'string');
+assert.equal(find.ink.includes('GlobalHook'), false);
+assert.match(find.ink, /font-size: 15px/);
+assert.equal(find.ink.includes('linear-gradient'), false);
 assert.ok(app.pages.includes('pages/check/index'));
 
 const locate = readDef('pages/locate/index.ink');
