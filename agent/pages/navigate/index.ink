@@ -22,6 +22,7 @@ import { planTrip, hudFromStep, spokenStep, snapshotHere } from '../../lib/trip.
 import { speakOnce } from '../../lib/speech.js';
 import { drawMiniMap } from '../../lib/map-draw.js';
 import { keyCode, isAdvance, isRetreat } from '../../lib/keys.js';
+import { shortName } from '../../lib/navcore.js';
 
 export default {
   data: {
@@ -90,15 +91,15 @@ export default {
     if (plan.status !== 'route') {
       this.setData({
         verb: plan.status === 'cross-hall' ? 'OTHER HALL' : 'NAVIGATE',
-        hero: plan.dest ? plan.dest.name : 'No route',
+        hero: plan.dest ? shortName(plan.dest.name) : 'No route',
         detail: plan.message,
         next: '',
         progress: '',
-        hint: plan.status === 'need-from' ? 'Say where you are' : 'Click to stay',
+        hint: plan.status === 'need-from' ? 'Say where you are' : (plan.status === 'error' ? 'Say another booth' : 'Then say where you are'),
         error: plan.status === 'error' ? plan.message : '',
       });
-      if (plan.status === 'cross-hall' || plan.status === 'need-from') {
-        await speakOnce(plan.status === 'cross-hall' ? 'Head to that hall first.' : 'Say where you are.');
+      if (plan.status === 'cross-hall' || plan.status === 'need-from' || plan.status === 'error') {
+        await speakOnce(plan.status === 'cross-hall' ? 'Head to that hall first.' : (plan.status === 'need-from' ? 'Say where you are.' : 'No match. Say another booth.'));
       }
       return;
     }

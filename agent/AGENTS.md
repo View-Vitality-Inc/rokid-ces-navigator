@@ -1,14 +1,26 @@
 # CES Navigator
 
-On-glasses helper for the CES 2027 show floor. Voice starts a trip and names a booth. Temple click, double-click, and swipe are the primary controls.
+CES Navigator helps a wearer on the CES 2027 show floor find a booth and walk there. Voice starts a trip and names a booth. Temple click, double-click, and swipe are the primary controls.
 
-This package is the Phase 0 device-check build. The default page records the glasses ink version and probes voice arguments, `LanguageModel` with one test image, telephoto capture, and 1 MB storage.
+## What it does
+
+- **Find:** search exhibitors by company or brand and show hall and booth.
+- **Navigate:** speak short landmark steps and show a north-up mini-map.
+- **Locate:** set the current booth from a spoken brand. Camera locate runs only after the Phase 0 camera check passes on the glasses.
+- **Device check:** record the glasses ink version and probe voice arguments, the language model, telephoto capture, and 1 MB storage.
 
 ## Boundaries
 
-- Not a map product and not a custom backend.
-- Camera locate stays off until the Phase 0 camera check passes on the glasses.
-- Do not treat the Simulator as proof.
+- No custom backend and no API keys.
+- No Bluetooth, beacon, compass, or GPS positioning.
+- Do not use `getApp().getAgent()`.
+- Directions are landmark sentences. The walk grid is approximate and is never shown as an exact path.
+- Speak a step once, in 8 words or fewer, then wait.
+- Do not treat the Simulator as proof. Glasses checks come first.
+
+## Tone
+
+Short and spoken-first. One instruction at a time. No lists read aloud.
 
 ## Studio import
 
@@ -18,3 +30,5 @@ Import **this directory** (`agent/`) — the folder that contains `app.json`.
 | --- | --- |
 | Repository | `https://github.com/View-Vitality-Inc/rokid-ces-navigator` |
 | AIUI project directory | `agent` |
+
+App icon: `assets/icon.png`.
