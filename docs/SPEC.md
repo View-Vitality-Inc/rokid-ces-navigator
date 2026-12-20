@@ -1,6 +1,6 @@
 # CES Navigator for Rokid Glasses: Architecture Spec
 
-Status: v0.1, written Dec 20, 2026 for a fast hackathon build. Target runtime: **AIUI 0.20.1** on first-gen Rokid Glasses (single-green display).
+Status: v0.2, written Dec 20, 2026 for a fast hackathon build. Target runtime: **AIUI 0.21.1** on first-gen Rokid Glasses (single-green display). Glasses engine confirmed on device: `0.21.1-RC-20261207-115832`.
 
 ## 1. The problem
 
@@ -8,12 +8,12 @@ At a trade show, booths show brand names, not booth numbers. The official map is
 
 ## 2. What the app does (MVP)
 
-One loop, entirely hands-free:
+One loop:
 
-1. **Locate:** "Where am I?" The camera reads the brand on the nearest booth sign, and the app matches it to a booth on the floor plan. Fallback by voice: "I'm at Hisense."
-2. **Find:** "Take me to Rokid" / "booth 20821" / "find Qualcomm". This uses a fuzzy search over every exhibitor.
-3. **Guide:** Directions use booths the wearer can see: "Face XReal and walk 30 ft. Turn right at Chicken Run, then 120 ft…" The lens shows the current step and a small map. Each new step is also spoken.
-4. **Re-locate any time:** Glance at another sign and say "where am I?", and the route recomputes from there.
+1. **Find:** "Take me to Rokid" / "booth 20821" / "find Qualcomm". Voice starts a trip and names a booth. This uses a fuzzy search over every exhibitor on an interactive full-screen page.
+2. **Guide:** Directions use booths the wearer can see: "Face XReal and walk 30 ft. Turn right at Chicken Run, then 120 ft…" The lens shows the current step and a small map. Each new step is spoken once, then the app waits. Temple click, double-click, and swipe advance, go back, and change selection.
+3. **Locate:** "Where am I?" or "I'm at Hisense." Brand-name locate comes first. Camera locate, which reads the brand on the nearest booth sign, runs only after the Phase 0 device check.
+4. **Re-locate any time:** Say a brand, or after the device check glance at another sign and say "where am I?", and the route recomputes from there.
 
 Stretch goals, in order, only after the MVP works on the glasses:
 - **"What's this booth?" card:** generated with A2UI from a sign photo, showing what the company does, whether it's on your list, and actions (Navigate / Save lead / Note).
@@ -26,14 +26,14 @@ Not in scope: beacon or Bluetooth positioning, compass headings, a custom AI bac
 
 | Need | How | Notes |
 |---|---|---|
-| Voice opens our pages with arguments | Page `description` + `schema.data` in the `.ink` `<script def>` block make the page a callable tool. The system assistant fills the arguments, and the page reads them in `onLoad(query)`. | No speech or intent code of our own. **Test on device:** does the first-gen assistant open third-party pages by voice? |
-| Read a booth sign | Camera: `ImageCapture.takePhoto()` (Web) or `wx.media.createCameraContext().takePhoto()`. Use **`mode: 'telephoto'`** (2016×1512, meant for text/vision). Downscale, then send to the `LanguageModel` session as an `image_url` Data URL. | Leave `model` unset (in 0.20 the runtime supplies the default). Verify on device that the default model accepts images. Declare `CAMERA` in `app.json`. |
+| Voice opens our pages with arguments | Page `description` + `schema.data` in the `.ink` `<script def>` block make the page a callable tool. The system assistant fills the arguments, and the page reads them in `onLoad(query)`. | No custom speech backend. **Test on device:** does the first-gen assistant open third-party pages by voice? |
+| Read a booth sign | After the Phase 0 camera check: `ImageCapture.takePhoto()` (Web) or `wx.media.createCameraContext().takePhoto()`. Use **`mode: 'telephoto'`** (2016×1512, meant for text/vision). Downscale, then send to the `LanguageModel` session as an `image_url` Data URL. | Leave `model` unset (in 0.21 the runtime supplies the default). Verify on device that the default model accepts images. Declare `CAMERA` in `app.json`. Camera locate runs only after this device check. |
 | AI without our own keys | `LanguageModel.create({ initialPrompts, tools })`, `prompt()`, `promptStreaming()` | Only one request at a time per session. Keep a separate session for vision. |
 | Generated UI | `<a2ui id commands>` plus `a2ui.createA2UIContext(id).write()` / `.startStream()`; A2UI protocol v0.9 | Only for the stretch-goal cards. Directions and the map are fixed UI. |
 | Streaming text | `<streamdown content streaming>` | For any model text we display. |
-| Spoken output | Speech Synthesis API | Speak only when the step changes. Never read whole cards. |
+| Spoken output | `speechSynthesis.synthesize()` plus `SpeechAudioPlayer`, or a timed gate | Speak a step once and wait. Do not depend on `speechSynthesis.speak` ending; it has no documented end event. Never read whole cards. |
 | Offline data | Bundle `data/dist` in the package. Refresh over HTTPS into `localStorage` / OPFS. | No published storage quota. Rokid says packages are kept under about 5 MB. Total data is about 1 MB. |
-| Input | Voice (primary), temple tap/swipe, `onKeyDown` | Head nod/shake (`onHeadGesture`) is newer than 0.20. Don't depend on it. |
+| Input | Temple click, double-click, and swipe are the primary controls. Also map documented key codes `Enter`, `Backspace`, `ArrowUp`, and `ArrowDown`. Voice starts a trip and names a booth. | `GlobalHook` does not distinguish confirm from back. Head nod/shake is not the control path. |
 
 ## 4. Data (already built, in `data/dist/`)
 
@@ -71,37 +71,50 @@ Plain JavaScript with no dependencies. `node test/navcore.test.js` passes. Port 
 
 **No compass.** The first step always orients the wearer with a visible booth ("Face XReal…"), and every later turn is relative (left/right) to the walking direction. Cross-hall routes (MVP): tell the user which hall to go to, then route once they're in it and have relocated.
 
-## 6. App structure (AIUI 0.20.1)
+## 6. App structure (AIUI 0.21.1)
+
+Studio import root: `agent/`.
 
 ```
-ces-navigator/
-  app.json            pages, permissions: CAMERA, RECORD_AUDIO only if used
+agent/
+  app.json            pages; CAMERA after locate-by-photo is used; RECORD_AUDIO if in-page speech is used
   app.js              loads data once (bundled → cached → refreshed), holds nav + state
   AGENTS.md           what the agent does, its boundaries, tone (short, spoken-first)
   lib/navcore.js      copied from this kit
   data/               copied from data/dist (manifest, exhibitors, halls/*.json)
   pages/
-    navigate/index.ink   IMMERSIVE main page: HUD with step text + mini-map canvas
+    check/index.ink      Phase 0 device checks, including navigator.versions.ink
+    navigate/index.ink   interactive full-screen HUD with step text + mini-map canvas
                          tool schema: { destination: string, from?: string }
-    locate/index.ink     camera → model → match → sets current position
+    locate/index.ink     interactive full-screen page: brand name first; camera only after the device check
                          tool schema: { brand?: string }  (brand given = no camera)
-    find/index.ink       conversational card: search results list, tap to navigate
+    find/index.ink       interactive full-screen page: search results, select to navigate
                          tool schema: { query: string }
     booth/index.ink      (stretch) A2UI "what's this booth" card
 ```
 
 **State, held in `app.js` and shared by the pages:** `here = {hall, booth, x, y, at}`, `target`, `route`, `stepIndex`, `dataVersion`. Persist `here` and `target` to `localStorage` so a page reload keeps the trip going.
 
-**Step advance (no positioning):** the wearer advances with a temple tap or swipe-forward, or by saying "next". Relocating ("where am I?") recomputes the route and jumps to the nearest step. Speak each new step once.
+**Step advance (no positioning):** the wearer advances with temple click, `Enter`, or swipe-forward (`ArrowDown`). Double-click, `Backspace`, or swipe-back (`ArrowUp`) goes back. Relocating ("where am I?" or a brand name) recomputes the route and jumps to the nearest step. Speak each new step once, then wait.
 
 **Voice tool descriptions** (these are what the assistant matches on, so be specific):
 - navigate: "Guides the wearer on foot to an exhibitor booth at CES. Use when the user asks to go to, find their way to, or get directions to a company or booth number at CES."
-- locate: "Works out where the wearer is standing on the CES show floor from the booth sign they are looking at, or from a brand they say."
+- locate: "Works out where the wearer is standing on the CES show floor from a brand they say, or from the booth sign they are looking at after the camera check."
 - find: "Searches CES exhibitors by company or brand name and shows booth number and hall."
 
-## 7. Locate pipeline (camera)
+## 7. Locate pipeline
 
-1. `takePhoto({ mode: 'telephoto', quality: 'normal', enableSystemPreview: false })`.
+Brand-name locate comes first. Camera locate runs only after the Phase 0 device check.
+
+### 7.1 Brand name (default)
+
+1. If the wearer says a brand, or `brand` is passed in, call `nav.locateByName` / `nav.search`.
+2. If the score is below 0.75 or the match is ambiguous, show the top 2–3 as choices ("Did you mean…?"). Never pick silently.
+3. If there is no brand, ask the wearer to say the brand. Do not open the camera until the device check has passed.
+
+### 7.2 Camera (only after the Phase 0 device check)
+
+1. `takePhoto({ mode: 'telephoto', quality: 'normal', enableSystemPreview: false })` from an interactive call site.
 2. Decode with `createImageBitmap`. Draw it onto an offscreen canvas at no more than 1024 px on the long side, encode as JPEG at about 0.7, then convert to a Data URL.
 3. Make a `LanguageModel` session with a system prompt that says: "Return only JSON: {\"brands\":[{\"text\":string,\"confidence\":0-1}],\"boothNumber\":string|null}. List the largest brand names or logos visible on trade-show booth signage, biggest first. If you can read a booth number, include it."
 4. Parse the JSON, defensively. If there's a booth number and it exists in the current hall, use it. Otherwise call `nav.search()` on each brand and pick the best score, preferring the current hall.
@@ -117,13 +130,14 @@ ces-navigator/
 
 ## 9. Risks and device checks (do these first, on the glasses)
 
-1. The system assistant opens our pages by voice, with arguments (first-gen glasses, 0.20.1).
-2. The default `LanguageModel` accepts an image and reads a sign. Test with a photo of any printed logo.
-3. Camera `telephoto` mode is available. Measure capture-to-answer time.
-4. Size limits for `localStorage` / OPFS. Write 1 MB and read it back.
-5. Canvas performance when redrawing the mini-map (target: under 16 ms per frame, or redraw only on step change).
+1. Record the glasses ink version (`navigator.versions.ink`). Confirmed engine string from earlier device work: `0.21.1-RC-20261207-115832`.
+2. The system assistant opens our pages by voice, with arguments (first-gen glasses, 0.21.1).
+3. The default `LanguageModel` accepts an image and reads a sign. Test with a photo of any printed logo.
+4. Camera `telephoto` mode is available. Measure capture-to-answer time. Camera locate stays off until this check passes.
+5. Size limits for `localStorage` / OPFS. Write 1 MB and read it back.
+6. Canvas performance when redrawing the mini-map (target: redraw only on step change).
 
-If check 1 fails, the app still works when launched from the app list, using in-page speech recognition or tap-only input.
+Glasses checks come before treating the Simulator as proof. If check 2 fails, the app still works when launched from the app list, using in-page speech recognition or temple controls. In-page speech requires `RECORD_AUDIO` in the app manifest.
 
 ## 10. Credits and licensing
 
