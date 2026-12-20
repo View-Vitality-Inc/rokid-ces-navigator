@@ -1,0 +1,2 @@
+{ "name": "ces-navigator-data", "version": "0.1.0", "type": "module", "private": true,
+  "scripts": { "build": "python3 scripts/build_dataset.py", "test": "node test/navcore.test.js" } }
