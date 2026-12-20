@@ -56,6 +56,10 @@ assert.equal(cells.length, hallB.grid.cols * hallB.grid.rows);
 
 const agentNav = createAgentNav(read('exhibitors.json'), manifest);
 agentNav.addHall(hallB);
+assert.equal(agentNav.locateByName('Rokid').booth, '20821');
+assert.equal(agentNav.locateByName('Insta360', 'B').booth, '20154');
+assert.equal(agentNav.search('rokid glasses')[0].name, 'Rokid');
+assert.equal(agentNav.search('Insta 360')[0].name, 'Insta360');
 const asyncPlan = await planTripAsync(agentNav, manifest, { destination: 'Rokid', from: 'Insta360' }, null);
 assert.equal(asyncPlan.status, 'route');
 assert.equal(asyncPlan.steps[0].text, plan.steps[0].text);

@@ -36,13 +36,17 @@ function bigrams(s) {
   return out;
 }
 
-function dice(a, b) {
-  if (!a || !b) return 0;
-  const A = bigrams(a), B = bigrams(b);
+function diceMaps(A, B) {
+  if (!A || !B) return 0;
   let inter = 0, total = 0;
   for (const [g, n] of A) { total += n; if (B.has(g)) inter += Math.min(n, B.get(g)); }
   for (const n of B.values()) total += n;
   return (2 * inter) / total;
+}
+
+function dice(a, b) {
+  if (!a || !b) return 0;
+  return diceMaps(bigrams(a), bigrams(b));
 }
 
 /* ---------- grid decoding ---------- */
@@ -120,10 +124,20 @@ export function createNav(exhibitors, manifest) {
   const rows = exhibitors.rows.map(r => {
     const name = r[ix.name];
     const keys = [norm(name), ...(r[ix.aliases] || [])];
-    return { name, booth: r[ix.booth], hall: r[ix.hall], x: r[ix.x], y: r[ix.y], pavilion: r[ix.pavilion], keys };
+    return {
+      name,
+      booth: r[ix.booth],
+      hall: r[ix.hall],
+      x: r[ix.x],
+      y: r[ix.y],
+      pavilion: r[ix.pavilion],
+      keys,
+      grams: keys.map(bigrams),
+    };
   });
   const hallMeta = Object.fromEntries((manifest?.halls || []).map(h => [h.id, h]));
   const halls = {};
+  const locateCache = new Map();
 
   function addHall(h) {
     const hall = { ...h, boothById: new Map(), cells: null };
@@ -138,10 +152,12 @@ export function createNav(exhibitors, manifest) {
     const q = norm(query);
     if (!q) return [];
     const qc = q.replace(/ /g, '');
+    const qGrams = bigrams(q);
     const scored = [];
     for (const r of rows) {
       let best = 0;
-      for (const k of r.keys) {
+      for (let ki = 0; ki < r.keys.length; ki++) {
+        const k = r.keys[ki];
         let s;
         const kt = k.split(' '), qt = q.split(' ');
         if (k === q || k === qc) s = 1;
@@ -149,11 +165,22 @@ export function createNav(exhibitors, manifest) {
         else if (kt.length && kt.every(t => qt.includes(t))) s = 0.88;                                  // "rokid glasses" -> "rokid"
         else if (kt.includes(q)) s = 0.8;
         else if (k.startsWith(q) || q.startsWith(k)) s = 0.75 * Math.min(k.length, q.length) / Math.max(k.length, q.length) + 0.1;
-        else s = dice(q, k) * 0.85;
+        else s = diceMaps(qGrams, r.grams[ki]) * 0.85;
         if (s > best) best = s;
       }
       if (hall && r.hall === hall) best += 0.05;
-      if (best >= 0.6) scored.push({ ...r, score: +best.toFixed(3) });
+      if (best >= 0.6) {
+        scored.push({
+          name: r.name,
+          booth: r.booth,
+          hall: r.hall,
+          x: r.x,
+          y: r.y,
+          pavilion: r.pavilion,
+          keys: r.keys,
+          score: +best.toFixed(3),
+        });
+      }
     }
     scored.sort((a, b) => b.score - a.score);
     const out = [], seen = new Set();
@@ -162,11 +189,21 @@ export function createNav(exhibitors, manifest) {
   }
 
   function locateByName(name, hallHint = null) {
+    const cacheKey = String(name || '') + '\0' + String(hallHint || '');
+    if (locateCache.has(cacheKey)) {
+      const cached = locateCache.get(cacheKey);
+      return cached ? { ...cached, alternatives: (cached.alternatives || []).slice() } : null;
+    }
     const hits = search(name, { hall: hallHint, limit: 3 });
-    if (!hits.length) return null;
+    if (!hits.length) {
+      locateCache.set(cacheKey, null);
+      return null;
+    }
     const best = hits[0];
     const ambiguous = hits.length > 1 && hits[1].score > best.score - 0.05 && hits[1].name !== best.name;
-    return { ...best, ambiguous, alternatives: hits.slice(1) };
+    const result = { ...best, ambiguous, alternatives: hits.slice(1) };
+    locateCache.set(cacheKey, result);
+    return { ...result, alternatives: result.alternatives.slice() };
   }
 
   function nearbyBooths(hallId, x, y, radiusFt = 40, limit = 8) {

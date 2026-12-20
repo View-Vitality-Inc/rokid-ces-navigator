@@ -214,10 +214,12 @@ export default {
 
   async runPlan(query) {
     const state = this._state;
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const destGuess = state.nav.locateByName(query.destination, state.here && state.here.hall);
     if (destGuess) await ensureHall(state, destGuess.hall);
     const fromName = query.from || (state.here && (state.here.name || state.here.booth));
     if (fromName) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const fromGuess = state.nav.locateByName(String(fromName), destGuess && destGuess.hall);
       if (fromGuess) await ensureHall(state, fromGuess.hall);
     } else if (state.here && state.here.hall) {

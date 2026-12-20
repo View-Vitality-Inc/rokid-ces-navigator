@@ -42,6 +42,7 @@
 - Opening Navigate, Locate, or Find with no arguments now shows a temple picker and a typed input so the Studio page list can exercise the features.
 - Navigate asks for a start booth when `from` and stored `here` are both missing.
 - Studio retest of `b9ee693`: check, Locate picker, and Find picker passed. Navigate start-booth click did not start the route. Console showed a QuickJS exception and the 2000 ms script timeout.
-- Locate already loads hall B, so hall decode is not the failure. Start-booth confirm ran A* as one synchronous job. Navigate now yields during that search so the route can finish under the AIUI 0.20 budget.
+- Locate already loads hall B, so hall decode is not the failure. A* for Insta360 to Rokid is cheap. The start-booth click timed out because Navigate ran four full exhibitor searches in one synchronous job before the first yield.
+- Navigate now yields between those searches, caches repeated booth lookups, and precomputes search bigrams. A* still yields, but it is not the 2000 ms cost.
 - One temple click counts as one confirm. Swipe moves the picker on key down or key up.
-- Glasses: not run. Studio still needs to retest Navigate Insta360 → Rokid and swipe. Do not treat this note as simulator success.
+- Glasses: not run. Studio still needs to retest Navigate Insta360 → Rokid. Do not treat this note as simulator success.
