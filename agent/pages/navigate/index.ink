@@ -17,10 +17,10 @@
 <script setup>
 import wx from 'wx';
 import { ensureSession, ensureHall, persistHere, persistTarget } from '../../lib/session.js';
-import { planTrip, hudFromStep, spokenStep, snapshotHere } from '../../lib/trip.js';
+import { planTripAsync, hudFromStep, spokenStep, snapshotHere } from '../../lib/trip.js';
 import { speakOnce } from '../../lib/speech.js';
 import { drawMiniMap } from '../../lib/map-draw.js';
-import { keyCode, isAdvance, isRetreat } from '../../lib/keys.js';
+import { keyCode, isAdvance, isRetreat, pickerDelta, createGestureGate } from '../../lib/keys.js';
 import { shortName } from '../../lib/navcore.js';
 import {
   DEMO_DESTINATIONS,
@@ -52,6 +52,8 @@ export default {
     this._picks = [];
     this._selected = 0;
     this._destination = '';
+    this._routing = false;
+    this._gate = createGestureGate(350);
     try {
       const app = getApp();
       const state = await ensureSession(app);
@@ -72,27 +74,38 @@ export default {
   },
 
   onKeyDown(event) {
+    this.handleKey(event);
+  },
+
+  handleKey(event) {
     const code = keyCode(event);
-    if (this.data.picking) {
-      if (code === 'ArrowDown') this.movePick(1);
-      else if (code === 'ArrowUp') this.movePick(-1);
-      else if (isAdvance(code)) this.confirmPick();
+    if (this._mode === 'pick-dest' || this._mode === 'pick-from') {
+      const delta = pickerDelta(code);
+      if (delta) {
+        if (this._gate.allowMove()) this.movePick(delta);
+        return;
+      }
+      if (code === 'Enter') this.confirmPick();
       else if (isRetreat(code)) this.retreatPick();
       return;
     }
-    if (isAdvance(code)) this.advance();
+    if (code === 'Enter' || code === 'ArrowDown') this.advance();
     else if (isRetreat(code)) this.retreat();
   },
 
   onKeyUp(event) {
     const code = keyCode(event);
-    if (isAdvance(code) || isRetreat(code) || code === 'ArrowDown' || code === 'ArrowUp') {
+    if (this._mode === 'pick-dest' || this._mode === 'pick-from') {
+      const delta = pickerDelta(code);
+      if (delta && this._gate.allowMove()) this.movePick(delta);
+    }
+    if (isAdvance(code) || isRetreat(code) || pickerDelta(code)) {
       event.preventDefault();
     }
   },
 
   onTap() {
-    if (this.data.picking) this.confirmPick();
+    if (this._mode === 'pick-dest' || this._mode === 'pick-from') this.confirmPick();
     else this.advance();
   },
 
@@ -165,21 +178,37 @@ export default {
   },
 
   async confirmPick() {
+    if (this._routing) return;
+    if (!this._gate.allowConfirm()) return;
     const typed = String(this.data.typed || '').trim();
     const choice = typed || this._picks[this._selected];
     if (!choice) return;
-    if (this._mode === 'pick-dest') {
-      this._destination = choice;
-      const here = this._state && this._state.here;
-      if (here && (here.name || here.booth)) {
-        await this.runPlan({ destination: choice, from: here.name || here.booth });
+    this._routing = true;
+    try {
+      if (this._mode === 'pick-dest') {
+        this._destination = choice;
+        const destGuess = this._state.nav.locateByName(choice, this._state.here && this._state.here.hall);
+        if (destGuess) await ensureHall(this._state, destGuess.hall);
+        const here = this._state && this._state.here;
+        if (here && (here.name || here.booth)) {
+          await this.runPlan({ destination: choice, from: here.name || here.booth });
+          return;
+        }
+        this.showFromPicker(choice);
         return;
       }
-      this.showFromPicker(choice);
-      return;
-    }
-    if (this._mode === 'pick-from') {
-      await this.runPlan({ destination: this._destination, from: choice });
+      if (this._mode === 'pick-from') {
+        this.setData({
+          hint: 'Routing',
+          detail: 'From ' + choice + ' to ' + this._destination + '.',
+        });
+        await this.runPlan({ destination: this._destination, from: choice });
+      }
+    } catch (err) {
+      console.log('[ces-nav] confirm fail', err && err.message);
+      this.showError('Could not start that route.');
+    } finally {
+      this._routing = false;
     }
   },
 
@@ -195,7 +224,7 @@ export default {
       await ensureHall(state, state.here.hall);
     }
 
-    const plan = planTrip(state.nav, state.manifest, query, state.here);
+    const plan = await planTripAsync(state.nav, state.manifest, query, state.here);
     this._plan = plan;
     persistTarget(state, plan.target || plan.dest || null);
 
@@ -251,7 +280,11 @@ export default {
       error: '',
       picking: false,
     });
-    this.redrawMap();
+    try {
+      this.redrawMap();
+    } catch (err) {
+      console.log('[ces-nav] map fail', err && err.message);
+    }
     this.speakStep(clamped, step);
   },
 
@@ -264,6 +297,7 @@ export default {
   },
 
   advance() {
+    if (!this._gate.allowConfirm()) return;
     const plan = this._plan;
     if (!plan || plan.status !== 'route') return;
     if (plan.stepIndex >= plan.steps.length - 1) return;
@@ -271,6 +305,7 @@ export default {
   },
 
   retreat() {
+    if (!this._gate.allowConfirm()) return;
     const plan = this._plan;
     if (!plan || plan.status !== 'route') return;
     if (plan.stepIndex <= 0) return;

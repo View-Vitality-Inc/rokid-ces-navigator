@@ -18,7 +18,7 @@ import wx from 'wx';
 import { ensureSession, persistTarget } from '../../lib/session.js';
 import { findRows } from '../../lib/find.js';
 import { speakOnce } from '../../lib/speech.js';
-import { keyCode, isAdvance, isRetreat } from '../../lib/keys.js';
+import { keyCode, isAdvance, isRetreat, pickerDelta, createGestureGate } from '../../lib/keys.js';
 import { DEMO_SEARCHES, queryField, pickRows, moveIndex, navigateUrl } from '../../lib/page-args.js';
 
 export default {
@@ -37,6 +37,7 @@ export default {
     this._rows = [];
     this._selected = 0;
     this._picking = false;
+    this._gate = createGestureGate(350);
     try {
       const app = getApp();
       this._state = await ensureSession(app);
@@ -53,14 +54,17 @@ export default {
 
   onKeyDown(event) {
     const code = keyCode(event);
-    if (code === 'ArrowDown') this.move(1);
-    else if (code === 'ArrowUp') this.move(-1);
-    else if (isAdvance(code)) this.confirm();
+    const delta = pickerDelta(code);
+    if (delta) {
+      if (this._gate.allowMove()) this.move(delta);
+    } else if (code === 'Enter') this.confirm();
   },
 
   onKeyUp(event) {
     const code = keyCode(event);
-    if (isAdvance(code) || isRetreat(code) || code === 'ArrowDown' || code === 'ArrowUp') {
+    const delta = pickerDelta(code);
+    if (delta && this._gate.allowMove()) this.move(delta);
+    if (isAdvance(code) || isRetreat(code) || delta) {
       event.preventDefault();
     }
   },
@@ -129,6 +133,7 @@ export default {
   },
 
   async confirm() {
+    if (!this._gate.allowConfirm()) return;
     const typed = String(this.data.typed || '').trim();
     if (this._picking) {
       await this.runSearch(typed || DEMO_SEARCHES[this._selected]);

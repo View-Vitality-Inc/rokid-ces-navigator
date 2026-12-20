@@ -41,4 +41,7 @@
 - Voice `schema.data` routing is unchanged. Pages still read `destination`, `from`, `brand`, and `query` in `onLoad`.
 - Opening Navigate, Locate, or Find with no arguments now shows a temple picker and a typed input so the Studio page list can exercise the features.
 - Navigate asks for a start booth when `from` and stored `here` are both missing.
-- Glasses: not run. Studio retest of the pickers, typed input, OPFS, and voice routing still needed. Do not treat this note as simulator success.
+- Studio retest of `b9ee693`: check, Locate picker, and Find picker passed. Navigate start-booth click did not start the route. Console showed a QuickJS exception and the 2000 ms script timeout.
+- Locate already loads hall B, so hall decode is not the failure. Start-booth confirm ran A* as one synchronous job. Navigate now yields during that search so the route can finish under the AIUI 0.20 budget.
+- One temple click counts as one confirm. Swipe moves the picker on key down or key up.
+- Glasses: not run. Studio still needs to retest Navigate Insta360 → Rokid and swipe. Do not treat this note as simulator success.

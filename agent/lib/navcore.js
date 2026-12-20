@@ -47,10 +47,36 @@ function dice(a, b) {
 
 /* ---------- grid decoding ---------- */
 
+function decodeBase64(data) {
+  const raw = String(data || '');
+  if (typeof atob === 'function') {
+    try {
+      return Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+    } catch (err) {
+      // Fall through to the manual decoder when atob rejects the payload.
+    }
+  }
+  if (typeof Buffer === 'function') {
+    return Uint8Array.from(Buffer.from(raw, 'base64'));
+  }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = raw.replace(/[^A-Za-z0-9+/=]/g, '');
+  const out = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = alphabet.indexOf(clean[i]);
+    const b = alphabet.indexOf(clean[i + 1]);
+    const c = clean[i + 2] === '=' ? 0 : alphabet.indexOf(clean[i + 2]);
+    const d = clean[i + 3] === '=' ? 0 : alphabet.indexOf(clean[i + 3]);
+    const n = (a << 18) | (b << 12) | (c << 6) | d;
+    out.push((n >> 16) & 255);
+    if (clean[i + 2] !== '=') out.push((n >> 8) & 255);
+    if (clean[i + 3] !== '=') out.push(n & 255);
+  }
+  return Uint8Array.from(out);
+}
+
 export function decodeGrid(grid) {
-  const bin = typeof atob === 'function'
-    ? Uint8Array.from(atob(grid.data), c => c.charCodeAt(0))
-    : Uint8Array.from(Buffer.from(grid.data, 'base64'));
+  const bin = decodeBase64(grid.data);
   const cells = new Uint8Array(grid.cols * grid.rows);
   let pos = 0, val = 0;
   for (let i = 0; i + 1 < bin.length; i += 2) {
@@ -181,7 +207,7 @@ export function createNav(exhibitors, manifest) {
     return null;
   }
 
-  function astar(h, start, goal) {
+  function astarState(h, start, goal) {
     const g = h.grid, W = g.cols, H = g.rows, cells = h.cells;
     const N = W * H, s = start[1] * W + start[0], t = goal[1] * W + goal[0];
     const gs = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
@@ -189,20 +215,53 @@ export function createNav(exhibitors, manifest) {
     const heur = i => { const dx = Math.abs((i % W) - hx), dy = Math.abs(((i / W) | 0) - hy); return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy); };
     const heap = new Heap(); gs[s] = 0; heap.push(heur(s), s);
     const D = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
-    while (heap.size) {
-      const i = heap.pop(); if (closed[i]) continue; closed[i] = 1;
-      if (i === t) break;
-      const x = i % W, y = (i / W) | 0;
-      for (const [dx, dy, w] of D) {
-        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const j = ny * W + nx; if (cells[j] || closed[j]) continue;
-        if (dx && dy && (cells[y * W + nx] || cells[ny * W + x])) continue; // no corner cutting
-        const ng = gs[i] + w; if (ng < gs[j]) { gs[j] = ng; came[j] = i; heap.push(ng + heur(j), j); }
+    return { W, H, cells, t, gs, came, closed, heur, heap, D };
+  }
+
+  function astarStep(state) {
+    const { W, H, cells, t, gs, came, closed, heur, heap, D } = state;
+    const i = heap.pop(); if (closed[i]) return false; closed[i] = 1;
+    if (i === t) return true;
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy, w] of D) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx; if (cells[j] || closed[j]) continue;
+      if (dx && dy && (cells[y * W + nx] || cells[ny * W + x])) continue; // no corner cutting
+      const ng = gs[i] + w; if (ng < gs[j]) { gs[j] = ng; came[j] = i; heap.push(ng + heur(j), j); }
+    }
+    return false;
+  }
+
+  function astarPath(state) {
+    if (!state.closed[state.t]) return null;
+    const out = []; for (let i = state.t; i !== -1; i = state.came[i]) out.push([i % state.W, (i / state.W) | 0]);
+    return out.reverse();
+  }
+
+  function astar(h, start, goal) {
+    const state = astarState(h, start, goal);
+    while (state.heap.size) {
+      if (astarStep(state)) break;
+    }
+    return astarPath(state);
+  }
+
+  /* AIUI 0.20 interrupts a script that stays synchronous for 2000 ms.
+     QuickJS has no JIT, so a full-hall A* can exceed that budget even when
+     Node finishes the same search in tens of milliseconds. Yield with a timer. */
+  async function astarAsync(h, start, goal) {
+    const state = astarState(h, start, goal);
+    let sliceStart = Date.now();
+    let pops = 0;
+    while (state.heap.size) {
+      if (astarStep(state)) break;
+      pops += 1;
+      if ((pops & 127) === 0 && Date.now() - sliceStart >= 12) {
+        await yieldTick();
+        sliceStart = Date.now();
       }
     }
-    if (!closed[t]) return null;
-    const out = []; for (let i = t; i !== -1; i = came[i]) out.push([i % W, (i / W) | 0]);
-    return out.reverse();
+    return astarPath(state);
   }
 
   /* Line-of-sight smoothing so the path follows aisles as straight runs. */
@@ -221,6 +280,33 @@ export function createNav(exhibitors, manifest) {
     while (i < cellsPath.length - 1) {
       let j = cellsPath.length - 1;
       while (j > i + 1 && !clear(cellsPath[i], cellsPath[j])) j--;
+      out.push(cellsPath[j]); i = j;
+    }
+    return out;
+  }
+
+  async function smoothAsync(h, cellsPath) {
+    if (cellsPath.length < 3) return cellsPath;
+    const g = h.grid, W = g.cols;
+    const clear = (a, b) => {
+      const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 2;
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(a[0] + (b[0] - a[0]) * k / n), y = Math.round(a[1] + (b[1] - a[1]) * k / n);
+        if (h.cells[y * W + x]) return false;
+      }
+      return true;
+    };
+    const out = [cellsPath[0]]; let i = 0;
+    let sliceStart = Date.now();
+    while (i < cellsPath.length - 1) {
+      let j = cellsPath.length - 1;
+      while (j > i + 1 && !clear(cellsPath[i], cellsPath[j])) {
+        j--;
+        if (Date.now() - sliceStart >= 12) {
+          await yieldTick();
+          sliceStart = Date.now();
+        }
+      }
       out.push(cellsPath[j]); i = j;
     }
     return out;
@@ -248,7 +334,25 @@ export function createNav(exhibitors, manifest) {
     if (!s || !t) return { error: 'no-access-cell' };
     const raw = astar(h, s, t);
     if (!raw) return { error: 'no-path' };
-    const pts = smooth(h, raw).map(([c, r]) => cellCenter(h, c, r));
+    return finishRoute(h, smooth(h, raw), A, B);
+  }
+
+  async function routeAsync(hallId, fromBoothId, toBoothId) {
+    const h = halls[hallId];
+    if (!h || !h.cells) return { error: 'hall-not-routable' };
+    const A = h.boothById.get(fromBoothId), B = h.boothById.get(toBoothId);
+    if (!A || !B) return { error: 'booth-not-found' };
+    const s = accessCell(h, A), t = accessCell(h, B);
+    if (!s || !t) return { error: 'no-access-cell' };
+    await yieldTick();
+    const raw = await astarAsync(h, s, t);
+    if (!raw) return { error: 'no-path' };
+    const smoothed = await smoothAsync(h, raw);
+    return finishRoute(h, smoothed, A, B);
+  }
+
+  function finishRoute(h, cellsPath, A, B) {
+    const pts = cellsPath.map(([c, r]) => cellCenter(h, c, r));
     let dist = 0; for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     return { path: pts, distanceFt: Math.round(dist), steps: directions(h, pts, A, B) };
   }
@@ -311,7 +415,11 @@ export function createNav(exhibitors, manifest) {
     return steps;
   }
 
-  return { rows, halls, hallMeta, addHall, search, locateByName, nearbyBooths, route };
+  return { rows, halls, hallMeta, addHall, search, locateByName, nearbyBooths, route, routeAsync };
+}
+
+function yieldTick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function sideOf(seg, booth) {

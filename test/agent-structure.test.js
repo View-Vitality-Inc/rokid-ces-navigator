@@ -86,6 +86,8 @@ assert.equal(nav.ink.includes('linear-gradient'), false);
 assert.equal(nav.ink.includes('GlobalHook'), false);
 assert.match(nav.ink, /speech|speakOnce/);
 assert.match(nav.ink, /onKeyDown/);
+assert.match(nav.ink, /planTripAsync/);
+assert.match(read('lib/navcore.js'), /routeAsync/);
 
 const speech = read('lib/speech.js');
 assert.match(speech, /synthesize/);
