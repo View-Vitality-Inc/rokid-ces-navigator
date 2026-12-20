@@ -16,6 +16,8 @@ for (const rel of [
   'app.js',
   'pages/check/index.ink',
   'pages/navigate/index.ink',
+  'pages/locate/index.ink',
+  'lib/locate.js',
   'lib/device-check.js',
   'lib/navcore.js',
   'lib/trip.js',
@@ -28,7 +30,15 @@ for (const rel of [
 
 const app = JSON.parse(read('app.json'));
 assert.equal(app.pages[0], 'pages/navigate/index');
+assert.ok(app.pages.includes('pages/locate/index'));
 assert.ok(app.pages.includes('pages/check/index'));
+
+const locate = readDef('pages/locate/index.ink');
+assert.match(locate.def.description, /brand they say/);
+assert.equal(locate.def.schema.data.properties.brand.type, 'string');
+assert.equal(locate.ink.includes('GlobalHook'), false);
+assert.match(locate.ink, /font-size: 15px/);
+assert.equal(locate.ink.includes('linear-gradient'), false);
 assert.deepEqual(app.permissions, ['CAMERA']);
 assert.equal(app.permissions.includes('RECORD_AUDIO'), false);
 

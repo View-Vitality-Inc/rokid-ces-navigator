@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/navigate/index",
+    "pages/locate/index",
     "pages/check/index"
   ],
   "window": {

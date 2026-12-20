@@ -27,6 +27,7 @@ import {
   isConfirm,
   isBack,
 } from '../../lib/device-check.js';
+import { persistCheck } from '../../lib/session.js';
 
 const LS_KEY = 'ces-check-1mb';
 const OPFS_NAME = 'ces-check-1mb.bin';
@@ -224,14 +225,14 @@ export default {
   remember() {
     const app = getApp();
     if (app && app.globalData) {
-      app.globalData.lastCheck = {
+      persistCheck(app.globalData, {
         ink: this.data.inkLine,
         voice: this.data.voiceLine,
         model: this.data.modelLine,
         camera: this.data.cameraLine,
         localStorage: this.data.storageLine,
         opfs: this.data.opfsLine,
-      };
+      });
     }
   },
 };
