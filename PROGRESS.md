@@ -43,6 +43,6 @@
 - Navigate asks for a start booth when `from` and stored `here` are both missing.
 - Studio retest of `b9ee693`: check, Locate picker, and Find picker passed. Navigate start-booth click did not start the route. Console showed a QuickJS exception and the 2000 ms script timeout.
 - Locate already loads hall B, so hall decode is not the failure. A* for Insta360 to Rokid is cheap. The start-booth click timed out because Navigate ran four full exhibitor searches in one synchronous job before the first yield.
-- Navigate now yields between those searches, caches repeated booth lookups, and precomputes search bigrams. A* still yields, but it is not the 2000 ms cost.
+- Studio retest of `f1c45c5`: the first Rokid click stayed on Pick a booth and hit the 2000 ms timeout. That click only locates Rokid and loads the hall. `f1c45c5` changed that locate path with bigram precompute and a search cache. Those search changes are reverted. Navigate still yields between the later start-booth searches so the Insta360 click can finish.
 - One temple click counts as one confirm. Swipe moves the picker on key down or key up.
 - Glasses: not run. Studio still needs to retest Navigate Insta360 → Rokid. Do not treat this note as simulator success.
