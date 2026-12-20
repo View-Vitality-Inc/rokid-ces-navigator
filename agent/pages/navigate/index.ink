@@ -8,8 +8,7 @@
       "properties": {
         "destination": { "type": "string", "description": "Company, brand, or booth number to walk to." },
         "from": { "type": "string", "description": "Optional starting company, brand, or booth." }
-      },
-      "required": ["destination"]
+      }
     }
   }
 }
@@ -23,6 +22,13 @@ import { speakOnce } from '../../lib/speech.js';
 import { drawMiniMap } from '../../lib/map-draw.js';
 import { keyCode, isAdvance, isRetreat } from '../../lib/keys.js';
 import { shortName } from '../../lib/navcore.js';
+import {
+  DEMO_DESTINATIONS,
+  DEMO_ORIGINS,
+  queryField,
+  pickRows,
+  moveIndex,
+} from '../../lib/page-args.js';
 
 export default {
   data: {
@@ -33,11 +39,19 @@ export default {
     progress: '',
     hint: 'Click for next',
     error: '',
+    picking: false,
+    picks: [],
+    typed: '',
+    placeholder: 'Booth or brand',
   },
 
   async onLoad(query) {
     this._query = query || {};
     this._spokenFor = -1;
+    this._mode = 'route';
+    this._picks = [];
+    this._selected = 0;
+    this._destination = '';
     try {
       const app = getApp();
       const state = await ensureSession(app);
@@ -59,20 +73,117 @@ export default {
 
   onKeyDown(event) {
     const code = keyCode(event);
+    if (this.data.picking) {
+      if (code === 'ArrowDown') this.movePick(1);
+      else if (code === 'ArrowUp') this.movePick(-1);
+      else if (isAdvance(code)) this.confirmPick();
+      else if (isRetreat(code)) this.retreatPick();
+      return;
+    }
     if (isAdvance(code)) this.advance();
     else if (isRetreat(code)) this.retreat();
   },
 
   onKeyUp(event) {
     const code = keyCode(event);
-    if (isAdvance(code) || isRetreat(code)) event.preventDefault();
+    if (isAdvance(code) || isRetreat(code) || code === 'ArrowDown' || code === 'ArrowUp') {
+      event.preventDefault();
+    }
   },
 
   onTap() {
-    this.advance();
+    if (this.data.picking) this.confirmPick();
+    else this.advance();
+  },
+
+  handleInput(event) {
+    const typed = event && event.detail ? String(event.detail.value || '') : '';
+    this.setData({ typed });
   },
 
   async startTrip(query) {
+    const destination = queryField(query, 'destination');
+    const from = queryField(query, 'from');
+    this._destination = destination;
+    this._from = from;
+    if (!destination) {
+      this.showDestPicker();
+      return;
+    }
+    await this.runPlan({ destination, from });
+  },
+
+  showDestPicker() {
+    this._mode = 'pick-dest';
+    this._picks = DEMO_DESTINATIONS.slice();
+    this._selected = 0;
+    this.setData({
+      verb: 'NAVIGATE',
+      hero: 'Pick a booth',
+      detail: 'Swipe to choose, or type a brand.',
+      next: '',
+      progress: '',
+      hint: 'Click to go',
+      error: '',
+      picking: true,
+      picks: pickRows(this._picks, 0),
+      typed: '',
+      placeholder: 'Booth or brand',
+    });
+    this.redrawMap();
+  },
+
+  showFromPicker(destination) {
+    this._mode = 'pick-from';
+    this._destination = destination;
+    this._picks = DEMO_ORIGINS.slice();
+    this._selected = 0;
+    this.setData({
+      verb: 'NAVIGATE',
+      hero: 'Where are you?',
+      detail: 'Going to ' + destination + '. Pick a start booth.',
+      next: '',
+      progress: '',
+      hint: 'Click to start',
+      error: '',
+      picking: true,
+      picks: pickRows(this._picks, 0),
+      typed: '',
+      placeholder: 'Where you are',
+    });
+    this.redrawMap();
+  },
+
+  movePick(delta) {
+    if (!this._picks.length) return;
+    this._selected = moveIndex(this._selected, delta, this._picks.length);
+    this.setData({ picks: pickRows(this._picks, this._selected) });
+  },
+
+  retreatPick() {
+    if (this._mode === 'pick-from') this.showDestPicker();
+  },
+
+  async confirmPick() {
+    const typed = String(this.data.typed || '').trim();
+    const choice = typed || this._picks[this._selected];
+    if (!choice) return;
+    if (this._mode === 'pick-dest') {
+      this._destination = choice;
+      const here = this._state && this._state.here;
+      if (here && (here.name || here.booth)) {
+        await this.runPlan({ destination: choice, from: here.name || here.booth });
+        return;
+      }
+      this.showFromPicker(choice);
+      return;
+    }
+    if (this._mode === 'pick-from') {
+      await this.runPlan({ destination: this._destination, from: choice });
+    }
+  },
+
+  async runPlan(query) {
     const state = this._state;
     const destGuess = state.nav.locateByName(query.destination, state.here && state.here.hall);
     if (destGuess) await ensureHall(state, destGuess.hall);
@@ -88,25 +199,36 @@ export default {
     this._plan = plan;
     persistTarget(state, plan.target || plan.dest || null);
 
+    if (plan.status === 'need-from') {
+      this.showFromPicker(query.destination);
+      return;
+    }
+
     if (plan.status !== 'route') {
+      this._mode = 'route';
       this.setData({
         verb: plan.status === 'cross-hall' ? 'OTHER HALL' : 'NAVIGATE',
         hero: plan.dest ? shortName(plan.dest.name) : 'No route',
         detail: plan.message,
         next: '',
         progress: '',
-        hint: plan.status === 'need-from' ? 'Say where you are' : (plan.status === 'error' ? 'Say another booth' : 'Then say where you are'),
+        hint: plan.status === 'error' ? 'Say another booth' : 'Then say where you are',
         error: plan.status === 'error' ? plan.message : '',
+        picking: false,
+        picks: [],
       });
-      if (plan.status === 'cross-hall' || plan.status === 'need-from' || plan.status === 'error') {
-        await speakOnce(plan.status === 'cross-hall' ? 'Head to that hall first.' : (plan.status === 'need-from' ? 'Say where you are.' : 'No match. Say another booth.'));
+      if (plan.status === 'cross-hall' || plan.status === 'error') {
+        await speakOnce(plan.status === 'cross-hall' ? 'Head to that hall first.' : 'No match. Say another booth.');
       }
+      this.redrawMap();
       return;
     }
 
+    this._mode = 'route';
     persistHere(state, snapshotHere(plan.origin));
     state.route = plan.route;
     state.stepIndex = 0;
+    this.setData({ picking: false, picks: [], typed: '' });
     this.showStep(0);
   },
 
@@ -127,6 +249,7 @@ export default {
       progress: hud.progress,
       hint: step.kind === 'arrive' ? 'Arrived' : 'Click for next',
       error: '',
+      picking: false,
     });
     this.redrawMap();
     this.speakStep(clamped, step);
@@ -160,6 +283,9 @@ export default {
     if (!ctx) return;
     if (!plan || plan.status !== 'route') {
       ctx.clearRect(0, 0, 140, 140);
+      ctx.strokeStyle = 'rgba(64,255,94,0.40)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, 139, 139);
       ctx.flush();
       return;
     }
@@ -184,6 +310,8 @@ export default {
       progress: '',
       hint: '',
       error: message,
+      picking: false,
+      picks: [],
     });
   },
 };
@@ -199,7 +327,13 @@ export default {
       </view>
       <text class="hero">{{hero}}</text>
       <text class="detail">{{detail}}</text>
-      <text class="next">{{next}}</text>
+      <view ink:if="{{picking}}" class="picks">
+        <view ink:for="{{picks}}" ink:for-item="pick" ink:key="label" class="pick {{pick.on ? 'on' : ''}}">
+          <text>{{pick.label}}</text>
+        </view>
+        <input class="typed" value="{{typed}}" placeholder="{{placeholder}}" maxLength="40" bindinput="handleInput" />
+      </view>
+      <text ink:if="{{!picking}}" class="next">{{next}}</text>
       <text class="hint">{{hint}}</text>
     </view>
   </view>
@@ -258,6 +392,23 @@ export default {
   margin-top: 4px;
 }
 .hint {
+  font-size: 15px;
+  color: #40ff5e;
+  margin-top: 4px;
+}
+.picks {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.pick {
+  font-size: 15px;
+  color: rgba(64,255,94,0.60);
+}
+.pick.on {
+  color: #40ff5e;
+}
+.typed {
   font-size: 15px;
   color: #40ff5e;
   margin-top: 4px;

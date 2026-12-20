@@ -27,6 +27,7 @@ assert.equal(fromSign.status, 'matched');
 assert.equal(fromSign.match.booth, '27300');
 
 assert.equal(cameraLocateAllowed({ camera: 'camera: click to run' }), false);
+assert.equal(cameraLocateAllowed({ camera: 'camera: fail 47 ms Failed to open browser media stream' }), false);
 assert.equal(cameraLocateAllowed({ camera: 'camera: ok 420 ms 12000 B' }), true);
 
 console.log('locate PASS');

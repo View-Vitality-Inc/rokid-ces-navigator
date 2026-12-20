@@ -3,8 +3,9 @@
 ## Phase 0 — device check
 
 - Page: `pages/check/index.ink`
+- OPFS probe now calls `removeEntry(name, { recursive: false })` and writes a Blob, matching the AIUI OPFS docs.
 - Glasses: not run in this environment. Do not treat the Simulator as proof.
-- Studio: not run here.
+- Studio: OPFS fix is in code. Re-run the check page in the simulator. Camera still needs a real webcam or glasses.
 
 ## Phase 1 — Navigate
 
@@ -34,3 +35,10 @@
 - Local tests: `node test/navcore.test.js` and `npm test`.
 - Glasses: not run. Studio GitHub import of `agent/`: not run.
 - Stretch items are not started. They wait until Phases 1–4 work on the glasses.
+
+## Phase 5 — Studio exercise path
+
+- Voice `schema.data` routing is unchanged. Pages still read `destination`, `from`, `brand`, and `query` in `onLoad`.
+- Opening Navigate, Locate, or Find with no arguments now shows a temple picker and a typed input so the Studio page list can exercise the features.
+- Navigate asks for a start booth when `from` and stored `here` are both missing.
+- Glasses: not run. Studio retest of the pickers, typed input, OPFS, and voice routing still needed. Do not treat this note as simulator success.

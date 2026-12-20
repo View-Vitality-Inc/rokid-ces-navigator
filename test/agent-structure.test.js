@@ -21,6 +21,7 @@ for (const rel of [
   'lib/locate.js',
   'lib/find.js',
   'lib/device-check.js',
+  'lib/page-args.js',
   'lib/navcore.js',
   'lib/trip.js',
   'lib/speech.js',
@@ -39,6 +40,9 @@ assert.ok(app.pages.includes('pages/find/index'));
 const find = readDef('pages/find/index.ink');
 assert.match(find.def.description, /Searches CES exhibitors/);
 assert.equal(find.def.schema.data.properties.query.type, 'string');
+assert.match(find.ink, /queryField/);
+assert.match(find.ink, /DEMO_SEARCHES/);
+assert.match(find.ink, /<input /);
 assert.equal(find.ink.includes('GlobalHook'), false);
 assert.match(find.ink, /font-size: 15px/);
 assert.equal(find.ink.includes('linear-gradient'), false);
@@ -47,6 +51,9 @@ assert.ok(app.pages.includes('pages/check/index'));
 const locate = readDef('pages/locate/index.ink');
 assert.match(locate.def.description, /brand they say/);
 assert.equal(locate.def.schema.data.properties.brand.type, 'string');
+assert.match(locate.ink, /queryField/);
+assert.match(locate.ink, /DEMO_BRANDS/);
+assert.match(locate.ink, /choice.on/);
 assert.equal(locate.ink.includes('GlobalHook'), false);
 assert.match(locate.ink, /font-size: 15px/);
 assert.equal(locate.ink.includes('linear-gradient'), false);
@@ -63,10 +70,15 @@ function readDef(rel) {
 const check = readDef('pages/check/index.ink');
 assert.match(check.def.description, /device check/i);
 assert.equal(check.ink.includes('GlobalHook'), false);
+assert.match(check.ink, /probeOpfs/);
+assert.equal(check.ink.includes('removeEntry(OPFS_NAME)'), false);
 
 const nav = readDef('pages/navigate/index.ink');
 assert.match(nav.def.description, /booth at CES/);
 assert.equal(nav.def.schema.data.properties.destination.type, 'string');
+assert.match(nav.ink, /queryField/);
+assert.match(nav.ink, /DEMO_DESTINATIONS/);
+assert.match(nav.ink, /<input /);
 assert.match(nav.ink, /<canvas id="minimap"/);
 assert.match(nav.ink, /font-size: 15px/);
 assert.match(nav.ink, /font-size: 24px/);
