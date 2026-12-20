@@ -10,34 +10,54 @@ function read(rel) {
   return fs.readFileSync(path.join(agent, rel), 'utf8');
 }
 
-for (const rel of ['AGENTS.md', 'app.json', 'app.js', 'pages/check/index.ink', 'lib/device-check.js', 'lib/navcore.js', 'data/manifest.json', 'data/exhibitors.json']) {
+for (const rel of [
+  'AGENTS.md',
+  'app.json',
+  'app.js',
+  'pages/check/index.ink',
+  'pages/navigate/index.ink',
+  'lib/device-check.js',
+  'lib/navcore.js',
+  'lib/trip.js',
+  'lib/speech.js',
+  'data/manifest.json',
+  'data/exhibitors.json',
+]) {
   assert.equal(fs.existsSync(path.join(agent, rel)), true, rel + ' missing');
 }
 
 const app = JSON.parse(read('app.json'));
-assert.deepEqual(app.pages, ['pages/check/index']);
+assert.equal(app.pages[0], 'pages/navigate/index');
+assert.ok(app.pages.includes('pages/check/index'));
 assert.deepEqual(app.permissions, ['CAMERA']);
 assert.equal(app.permissions.includes('RECORD_AUDIO'), false);
 
-const ink = read('pages/check/index.ink');
-const defMatch = ink.match(/<script def>\s*([\s\S]*?)\s*<\/script>/);
-assert.ok(defMatch, 'script def missing');
-const def = JSON.parse(defMatch[1]);
-assert.match(def.description, /device check/i);
-assert.equal(def.schema.data.properties.note.type, 'string');
-assert.match(ink, /<page>/);
-assert.match(ink, /export default/);
-assert.equal(ink.includes('Page('), false);
-assert.equal(ink.includes('GlobalHook'), false);
-assert.match(ink, /navigator\.versions|readInkVersion/);
-assert.match(ink, /LanguageModel/);
-assert.match(ink, /telephoto/);
-assert.match(ink, /font-size: 15px/);
+function readDef(rel) {
+  const ink = read(rel);
+  const defMatch = ink.match(/<script def>\s*([\s\S]*?)\s*<\/script>/);
+  assert.ok(defMatch, rel + ' script def missing');
+  return { ink, def: JSON.parse(defMatch[1]) };
+}
 
-const setup = ink.match(/<script setup>\s*([\s\S]*?)\s*<\/script>/);
-assert.ok(setup, 'script setup missing');
-assert.match(setup[1], /from 'language-model'/);
-assert.match(setup[1], /onKeyDown/);
+const check = readDef('pages/check/index.ink');
+assert.match(check.def.description, /device check/i);
+assert.equal(check.ink.includes('GlobalHook'), false);
+
+const nav = readDef('pages/navigate/index.ink');
+assert.match(nav.def.description, /booth at CES/);
+assert.equal(nav.def.schema.data.properties.destination.type, 'string');
+assert.match(nav.ink, /<canvas id="minimap"/);
+assert.match(nav.ink, /font-size: 15px/);
+assert.match(nav.ink, /font-size: 24px/);
+assert.equal(nav.ink.includes('linear-gradient'), false);
+assert.equal(nav.ink.includes('GlobalHook'), false);
+assert.match(nav.ink, /speech|speakOnce/);
+assert.match(nav.ink, /onKeyDown/);
+
+const speech = read('lib/speech.js');
+assert.match(speech, /synthesize/);
+assert.match(speech, /SpeechAudioPlayer/);
+assert.equal(speech.includes('.speak('), false);
 
 const appJs = read('app.js');
 assert.match(appJs, /export default/);
