@@ -360,7 +360,7 @@ export default {
     <view class="copy">
       <view class="topline">
         <text class="verb">{{verb}}</text>
-        <text class="progress">{{progress}}</text>
+        <text ink:if="{{progress}}" class="progress">{{progress}}</text>
       </view>
       <text class="hero">{{hero}}</text>
       <text class="detail">{{detail}}</text>
@@ -378,34 +378,29 @@ export default {
 
 <style>
 .hud {
-  width: 480px;
+  width: 100%;
   height: 100%;
   display: flex;
   flex-direction: row;
   padding: 8px;
-  box-sizing: border-box;
   background-color: #000000;
 }
 .map {
   width: 140px;
   height: 140px;
   margin-right: 8px;
-  flex-shrink: 0;
   border-width: 1px;
   border-style: solid;
   border-color: rgba(64,255,94,0.40);
 }
 .copy {
-  width: 316px;
-  flex-shrink: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
 .topline {
-  width: 316px;
   display: flex;
   flex-direction: row;
-  justify-content: space-between;
 }
 .verb {
   font-size: 15px;
@@ -413,33 +408,27 @@ export default {
   color: rgba(64,255,94,0.60);
 }
 .progress {
-  width: 40px;
-  flex-shrink: 0;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
-  text-align: right;
+  margin-left: 8px;
 }
 .hero {
-  width: 316px;
   font-size: 24px;
   font-weight: 700;
   color: #40ff5e;
   margin-top: 4px;
 }
 .detail {
-  width: 316px;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
   margin-top: 4px;
 }
 .next {
-  width: 316px;
   font-size: 15px;
   color: rgba(64,255,94,0.40);
   margin-top: 4px;
 }
 .hint {
-  width: 316px;
   font-size: 15px;
   color: #40ff5e;
   margin-top: 4px;
