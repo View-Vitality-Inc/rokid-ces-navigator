@@ -2,6 +2,8 @@
 
 Everything a coding agent needs to build the CES Navigator AIUI app.
 
+Target AIUI 0.21.1; temple click, double-click, and swipe are the primary controls; voice starts a trip and names a booth.
+
 - `AGENT_PROMPT.md`: paste this into Cursor / Grok Build
 - `docs/SPEC.md`: architecture, platform facts, data format, locate pipeline, device checks
 - `docs/DESIGN.md`: single-green HUD design system and screen layouts
