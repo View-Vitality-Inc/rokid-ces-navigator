@@ -273,11 +273,11 @@ export default {
     const step = steps[clamped];
     const hud = hudFromStep(step, clamped, steps.length, steps[clamped + 1]);
     this.setData({
-      verb: hud.verb,
+      verb: hud.progress ? hud.verb + '  ' + hud.progress : hud.verb,
       hero: hud.hero,
       detail: hud.detail,
       next: hud.next ? 'Next: ' + hud.next : '',
-      progress: hud.progress,
+      progress: '',
       hint: step.kind === 'arrive' ? 'Arrived' : 'Click for next',
       error: '',
       picking: false,
@@ -360,7 +360,7 @@ export default {
     <view class="copy">
       <view class="topline">
         <text class="verb">{{verb}}</text>
-        <text ink:if="{{progress}}" class="progress">{{progress}}</text>
+        <text class="progress">{{progress}}</text>
       </view>
       <text class="hero">{{hero}}</text>
       <text class="detail">{{detail}}</text>
@@ -401,6 +401,7 @@ export default {
 .topline {
   display: flex;
   flex-direction: row;
+  justify-content: space-between;
 }
 .verb {
   font-size: 15px;
@@ -410,7 +411,6 @@ export default {
 .progress {
   font-size: 15px;
   color: rgba(64,255,94,0.60);
-  margin-left: 8px;
 }
 .hero {
   font-size: 24px;

@@ -46,7 +46,7 @@
 - Studio retest of `f1c45c5`: the first Rokid click stayed on Pick a booth and hit the 2000 ms timeout. That click only locates Rokid and loads the hall. `f1c45c5` changed that locate path with bigram precompute and a search cache. Those search changes are reverted. Navigate still yields between the later start-booth searches so the Insta360 click can finish.
 - One temple click counts as one confirm. Swipe moves the picker on key down or key up.
 - Studio retest of `9026047`: Navigate Insta360 to Rokid showed the first step and a later click advanced. The step counter at the top right showed only `2/`.
-- Studio retest of `45836d5`: the same Insta360 click stayed on Routing and hit the 2000 ms timeout. The only Navigate change in that commit was the fixed 480 px HUD widths. Those widths are reverted to the `9026047` layout that finished the route. The counter now sits beside the step verb, so it stays on the left instead of at the clipped right edge.
+- Studio retest of `2802151` stayed on Routing after the Insta360 click and timed out, twice. Diff against `9026047`: trip, navcore, session, and the Navigate script were identical. Navigate page and styles differed only in the counter placement. Locate and Find descriptions had also changed. The Navigate page, styles, and those descriptions are restored to `9026047`. After the route finishes, `showStep` writes the count into the verb and leaves the right-side counter empty.
 - Device check model can pass: one round returned a garden description. Camera still fails with no webcam.
 - Studio voice typed `I'm at insta 360` and Send stayed red. The page did not change. Voice still needs another Studio pass.
 - Glasses: not run. Do not treat this note as simulator success.
