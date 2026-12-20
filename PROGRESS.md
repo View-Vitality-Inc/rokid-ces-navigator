@@ -17,3 +17,12 @@
 - Local tests: `npm test`
 - Glasses: not run. Studio: not run.
 - Next: Phase 2 Locate, brand name first. Camera locate stays off until the glasses camera check passes.
+
+## Phase 2 — Locate
+
+- Page: `pages/locate/index.ink`
+- Brand-name locate comes first. "insta 360" resolves to Insta360. Hisense resolves to Central Hall 27300.
+- Camera locate runs only after the Phase 0 camera check stores an `ok` result.
+- Low-confidence matches show choices. A match sets `here` and opens Navigate when a target is stored.
+- Glasses: not run. Studio: not run. Camera locate was not proven on device.
+- Next: Phase 3 Find.
