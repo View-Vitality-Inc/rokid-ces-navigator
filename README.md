@@ -13,6 +13,6 @@ Target AIUI 0.21.1; temple click, double-click, and swipe are the primary contro
 - `lib/navcore.js`: search, routing and landmark directions (no dependencies), tested by `test/navcore.test.js`
 - `scripts/`: `pull_floorplan.browser.js` (browser console) and `build_dataset.py`
 
-The AIUI Studio import root is `agent/`. Run the tests with `npm test`. They need Node 18 or later.
+The AIUI Studio import root is `agent/`. Import that subdirectory from GitHub. Run the tests with `npm test`. They need Node 18 or later.
 
 The data comes from the public CES floor plan (exhibitors.ces.tech, Map Your Show). It is unofficial and for personal use only, so don't republish the raw data.

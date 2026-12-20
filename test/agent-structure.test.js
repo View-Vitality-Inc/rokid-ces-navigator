@@ -26,6 +26,7 @@ for (const rel of [
   'lib/speech.js',
   'data/manifest.json',
   'data/exhibitors.json',
+  'assets/icon.png',
 ]) {
   assert.equal(fs.existsSync(path.join(agent, rel)), true, rel + ' missing');
 }
@@ -78,6 +79,10 @@ const speech = read('lib/speech.js');
 assert.match(speech, /synthesize/);
 assert.match(speech, /SpeechAudioPlayer/);
 assert.equal(speech.includes('.speak('), false);
+
+const agents = read('AGENTS.md');
+assert.match(agents, /short and spoken-first/i);
+assert.match(agents, /Camera locate runs only after/);
 
 const appJs = read('app.js');
 assert.match(appJs, /export default/);
