@@ -189,7 +189,7 @@ export default {
           ],
         },
       ]);
-      const clipped = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const clipped = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 42);
       return clipped ? 'ok ' + clipped : 'empty';
     } catch (err) {
       return 'fail ' + (err && err.message ? err.message : String(err));
@@ -262,6 +262,7 @@ async function blobToDataUrl(blob) {
   margin-bottom: 8px;
 }
 .line {
+  width: 100%;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
   margin-bottom: 4px;

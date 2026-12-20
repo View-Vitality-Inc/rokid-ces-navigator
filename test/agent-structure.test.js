@@ -72,6 +72,8 @@ assert.match(check.def.description, /device check/i);
 assert.equal(check.ink.includes('GlobalHook'), false);
 assert.match(check.ink, /probeOpfs/);
 assert.equal(check.ink.includes('removeEntry(OPFS_NAME)'), false);
+assert.match(check.ink, /slice\(0, 42\)/);
+assert.equal(check.ink.includes('slice(0, 80)'), false);
 
 const nav = readDef('pages/navigate/index.ink');
 assert.match(nav.def.description, /booth at CES/);
