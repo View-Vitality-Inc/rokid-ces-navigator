@@ -26,3 +26,11 @@
 - Low-confidence matches show choices. A match sets `here` and opens Navigate when a target is stored.
 - Glasses: not run. Studio: not run. Camera locate was not proven on device.
 - Next: Phase 3 Find.
+
+## Phase 3 — Find
+
+- Page: `pages/find/index.ink`
+- Search returns up to 5 booths. Temple click or `Enter` opens Navigate. Swipe moves the selection.
+- Local tests cover Rokid → Central Hall 20821.
+- Glasses: not run. Studio: not run.
+- Next: Phase 4 polish. Motion stays off until the static HUD works on the glasses.
