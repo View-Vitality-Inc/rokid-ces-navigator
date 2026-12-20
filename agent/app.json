@@ -8,5 +8,5 @@
   "window": {
     "navigationBarTitleText": "CES Navigator"
   },
-  "permissions": ["CAMERA"]
+  "permissions": ["CAMERA", "RECORD_AUDIO"]
 }

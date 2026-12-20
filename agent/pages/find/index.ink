@@ -20,6 +20,7 @@ import { findRows } from '../../lib/find.js';
 import { speakOnce } from '../../lib/speech.js';
 import { keyCode, isAdvance, isRetreat, pickerDelta, createGestureGate } from '../../lib/keys.js';
 import { DEMO_SEARCHES, queryField, pickRows, moveIndex, navigateUrl } from '../../lib/page-args.js';
+import { createPageListener, spokenQuery } from '../../lib/listen.js';
 
 export default {
   data: {
@@ -38,6 +39,7 @@ export default {
     this._selected = 0;
     this._picking = false;
     this._gate = createGestureGate(350);
+    this.prepareListen();
     try {
       const app = getApp();
       this._state = await ensureSession(app);
@@ -57,7 +59,10 @@ export default {
     const delta = pickerDelta(code);
     if (delta) {
       if (this._gate.allowMove()) this.move(delta);
-    } else if (code === 'Enter') this.confirm();
+    } else if (code === 'Enter') {
+      this.startListen();
+      this.confirm();
+    }
   },
 
   onKeyUp(event) {
@@ -70,7 +75,36 @@ export default {
   },
 
   onTap() {
+    this.startListen();
     this.confirm();
+  },
+
+  onVoiceWakeup(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    this.startListen();
+  },
+
+  onUnload() {
+    if (this._listen) this._listen.abort();
+  },
+
+  prepareListen() {
+    this._listen = createPageListener({
+      onFinal: (text) => this.onSpoken(text),
+      onError: (event) => console.log('[ces-find] speech', event && event.error, event && event.message),
+    });
+  },
+
+  startListen() {
+    if (!this._listen) this.prepareListen();
+    const started = this._listen.start();
+    if (!started.ok) console.log('[ces-find] speech', started.error);
+  },
+
+  async onSpoken(text) {
+    const query = spokenQuery(text);
+    if (!query || !this._state) return;
+    await this.runSearch(query);
   },
 
   handleInput(event) {

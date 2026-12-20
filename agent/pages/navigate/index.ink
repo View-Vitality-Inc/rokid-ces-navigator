@@ -29,6 +29,7 @@ import {
   pickRows,
   moveIndex,
 } from '../../lib/page-args.js';
+import { createPageListener, spokenQuery } from '../../lib/listen.js';
 
 export default {
   data: {
@@ -54,6 +55,7 @@ export default {
     this._destination = '';
     this._routing = false;
     this._gate = createGestureGate(350);
+    this.prepareListen();
     try {
       const app = getApp();
       const state = await ensureSession(app);
@@ -71,6 +73,33 @@ export default {
 
   onUnload() {
     this._speaking = false;
+    if (this._listen) this._listen.abort();
+  },
+
+  onVoiceWakeup(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    this.startListen();
+  },
+
+  prepareListen() {
+    this._listen = createPageListener({
+      onFinal: (text) => this.onSpoken(text),
+      onError: (event) => console.log('[ces-nav] speech', event && event.error, event && event.message),
+    });
+  },
+
+  startListen() {
+    if (!this._listen) this.prepareListen();
+    const started = this._listen.start();
+    if (!started.ok) console.log('[ces-nav] speech', started.error);
+  },
+
+  async onSpoken(text) {
+    const phrase = spokenQuery(text);
+    if (!phrase || !this._state) return;
+    if (this._mode !== 'pick-dest' && this._mode !== 'pick-from') return;
+    this.setData({ typed: phrase });
+    await this.confirmPick();
   },
 
   onKeyDown(event) {
@@ -85,7 +114,10 @@ export default {
         if (this._gate.allowMove()) this.movePick(delta);
         return;
       }
-      if (code === 'Enter') this.confirmPick();
+      if (code === 'Enter') {
+        if (this._mode === 'pick-dest') this.startListen();
+        this.confirmPick();
+      }
       else if (isRetreat(code)) this.retreatPick();
       return;
     }
@@ -105,8 +137,10 @@ export default {
   },
 
   onTap() {
-    if (this._mode === 'pick-dest' || this._mode === 'pick-from') this.confirmPick();
-    else this.advance();
+    if (this._mode === 'pick-dest' || this._mode === 'pick-from') {
+      if (this._mode === 'pick-dest') this.startListen();
+      this.confirmPick();
+    } else this.advance();
   },
 
   handleInput(event) {

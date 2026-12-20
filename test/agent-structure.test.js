@@ -25,6 +25,7 @@ for (const rel of [
   'lib/navcore.js',
   'lib/trip.js',
   'lib/speech.js',
+  'lib/listen.js',
   'data/manifest.json',
   'data/exhibitors.json',
   'assets/icon.png',
@@ -41,6 +42,8 @@ const find = readDef('pages/find/index.ink');
 assert.match(find.def.description, /Searches CES exhibitors/);
 assert.equal(find.def.schema.data.properties.query.type, 'string');
 assert.match(find.ink, /queryField/);
+assert.match(find.ink, /SpeechRecognition|createPageListener/);
+assert.match(find.ink, /onVoiceWakeup/);
 assert.match(find.ink, /DEMO_SEARCHES/);
 assert.match(find.ink, /<input /);
 assert.equal(find.ink.includes('GlobalHook'), false);
@@ -52,13 +55,14 @@ const locate = readDef('pages/locate/index.ink');
 assert.match(locate.def.description, /brand they say/);
 assert.equal(locate.def.schema.data.properties.brand.type, 'string');
 assert.match(locate.ink, /queryField/);
+assert.match(locate.ink, /SpeechRecognition|createPageListener/);
+assert.match(locate.ink, /onVoiceWakeup/);
 assert.match(locate.ink, /DEMO_BRANDS/);
 assert.match(locate.ink, /choice.on/);
 assert.equal(locate.ink.includes('GlobalHook'), false);
 assert.match(locate.ink, /font-size: 15px/);
 assert.equal(locate.ink.includes('linear-gradient'), false);
-assert.deepEqual(app.permissions, ['CAMERA']);
-assert.equal(app.permissions.includes('RECORD_AUDIO'), false);
+assert.deepEqual(app.permissions, ['CAMERA', 'RECORD_AUDIO']);
 
 function readDef(rel) {
   const ink = read(rel);
@@ -79,6 +83,9 @@ const nav = readDef('pages/navigate/index.ink');
 assert.match(nav.def.description, /booth at CES/);
 assert.equal(nav.def.schema.data.properties.destination.type, 'string');
 assert.match(nav.ink, /queryField/);
+assert.match(nav.ink, /SpeechRecognition|createPageListener/);
+assert.match(nav.ink, /onVoiceWakeup/);
+assert.match(nav.ink, /planTripAsync/);
 assert.match(nav.ink, /DEMO_DESTINATIONS/);
 assert.match(nav.ink, /<input /);
 assert.match(nav.ink, /<canvas id="minimap"/);
