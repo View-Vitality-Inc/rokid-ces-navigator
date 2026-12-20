@@ -378,27 +378,31 @@ export default {
 
 <style>
 .hud {
-  width: 100%;
+  width: 480px;
   height: 100%;
   display: flex;
   flex-direction: row;
   padding: 8px;
+  box-sizing: border-box;
   background-color: #000000;
 }
 .map {
   width: 140px;
   height: 140px;
   margin-right: 8px;
+  flex-shrink: 0;
   border-width: 1px;
   border-style: solid;
   border-color: rgba(64,255,94,0.40);
 }
 .copy {
-  flex: 1;
+  width: 316px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
 }
 .topline {
+  width: 316px;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
@@ -409,26 +413,33 @@ export default {
   color: rgba(64,255,94,0.60);
 }
 .progress {
+  width: 40px;
+  flex-shrink: 0;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
+  text-align: right;
 }
 .hero {
+  width: 316px;
   font-size: 24px;
   font-weight: 700;
   color: #40ff5e;
   margin-top: 4px;
 }
 .detail {
+  width: 316px;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
   margin-top: 4px;
 }
 .next {
+  width: 316px;
   font-size: 15px;
   color: rgba(64,255,94,0.40);
   margin-top: 4px;
 }
 .hint {
+  width: 316px;
   font-size: 15px;
   color: #40ff5e;
   margin-top: 4px;

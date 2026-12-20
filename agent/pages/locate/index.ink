@@ -1,7 +1,7 @@
 <script def>
 {
   "navigationBarTitleText": "Locate",
-  "description": "Works out where the wearer is standing on the CES show floor from a brand they say, or from the booth sign they are looking at after the camera check.",
+  "description": "Works out where the wearer is standing on the CES show floor from a brand they say, including phrases such as I am at Insta360. Use when the wearer asks where they are or names the booth they are at. After the camera check, it can also read the booth sign they are looking at.",
   "schema": {
     "data": {
       "type": "object",

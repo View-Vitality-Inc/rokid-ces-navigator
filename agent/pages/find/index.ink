@@ -1,7 +1,7 @@
 <script def>
 {
   "navigationBarTitleText": "Find",
-  "description": "Searches CES exhibitors by company or brand name and shows booth number and hall.",
+  "description": "Searches CES exhibitors by company or brand name and shows booth number and hall. Use when the wearer asks to find or search for a company, brand, or booth at CES.",
   "schema": {
     "data": {
       "type": "object",
