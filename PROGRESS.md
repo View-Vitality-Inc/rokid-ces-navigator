@@ -3,9 +3,17 @@
 ## Phase 0 — device check
 
 - Agent root: `agent/`
-- Default page: `pages/check/index.ink`
-- Checks: `navigator.versions.ink`, voice-open arguments, `LanguageModel` with one test image, telephoto capture timing, 1 MB `localStorage` and OPFS
-- Local tests: `node test/navcore.test.js`, `node test/device-check.test.js`, `node test/agent-structure.test.js`
+- Page: `pages/check/index.ink`
 - Glasses: not run in this environment. Do not treat the Simulator as proof.
 - Studio: not run here.
-- Next: Phase 1 Navigate, only after Phase 0 is reported. Camera locate stays off until the glasses camera check passes.
+
+## Phase 1 — Navigate
+
+- Default page: `pages/navigate/index.ink`
+- Trip planning reuses `lib/navcore.js`. "from Insta360 to Rokid" matches the kit test steps.
+- Temple click / `Enter` / `ArrowDown` advance. Double-click path / `Backspace` / `ArrowUp` go back.
+- Speech uses `synthesize` plus `SpeechAudioPlayer`, with a timed gate fallback.
+- Mini-map is north-up Canvas, redrawn on step change.
+- Local tests: `npm test`
+- Glasses: not run. Studio: not run.
+- Next: Phase 2 Locate, brand name first. Camera locate stays off until the glasses camera check passes.
