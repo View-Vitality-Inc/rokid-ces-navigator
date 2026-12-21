@@ -2,6 +2,8 @@
 
 CES Navigator helps a wearer on the CES 2027 show floor find a booth and walk there. Voice starts a trip and names a booth. Temple click, double-click, and swipe are the primary controls.
 
+Opening CES Navigator by name starts on Navigate. Open Device check only when the wearer asks to run the device check.
+
 ## What it does
 
 - **Find:** search exhibitors by company or brand and show hall and booth.

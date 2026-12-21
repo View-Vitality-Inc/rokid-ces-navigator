@@ -35,6 +35,7 @@ for (const rel of [
 
 const app = JSON.parse(read('app.json'));
 assert.equal(app.pages[0], 'pages/navigate/index');
+assert.equal(app.entryPagePath, 'pages/navigate/index');
 assert.ok(app.pages.includes('pages/locate/index'));
 assert.ok(app.pages.includes('pages/find/index'));
 
@@ -73,6 +74,7 @@ function readDef(rel) {
 
 const check = readDef('pages/check/index.ink');
 assert.match(check.def.description, /device check/i);
+assert.equal(check.def.description.includes('open CES Navigator'), false);
 assert.equal(check.ink.includes('GlobalHook'), false);
 assert.match(check.ink, /probeOpfs/);
 assert.equal(check.ink.includes('removeEntry(OPFS_NAME)'), false);
@@ -110,6 +112,7 @@ assert.equal(speech.includes('.speak('), false);
 const agents = read('AGENTS.md');
 assert.match(agents, /short and spoken-first/i);
 assert.match(agents, /Camera locate runs only after/);
+assert.match(agents, /Opening CES Navigator by name starts on Navigate/);
 
 const appJs = read('app.js');
 assert.match(appJs, /export default/);

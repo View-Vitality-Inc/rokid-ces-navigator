@@ -5,6 +5,7 @@
     "pages/find/index",
     "pages/check/index"
   ],
+  "entryPagePath": "pages/navigate/index",
   "window": {
     "navigationBarTitleText": "CES Navigator"
   },

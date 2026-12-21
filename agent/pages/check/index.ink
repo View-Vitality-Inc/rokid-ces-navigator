@@ -1,7 +1,7 @@
 <script def>
 {
   "navigationBarTitleText": "Device check",
-  "description": "Runs CES Navigator device checks on the glasses. Use when the wearer asks to run the device check, probe the glasses, or open CES Navigator checks. Accepts an optional note.",
+  "description": "Runs CES Navigator device checks on the glasses. Use only when the wearer asks to run the device check or probe the glasses. Do not open this page when the wearer opens CES Navigator. Accepts an optional note.",
   "schema": {
     "data": {
       "type": "object",
