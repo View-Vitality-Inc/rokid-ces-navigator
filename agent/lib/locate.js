@@ -84,5 +84,5 @@ export function matchSign(nav, sign, hallHint) {
 
 export function cameraLocateAllowed(check) {
   const camera = check && (check.camera || check.cameraLine || '');
-  return String(camera).indexOf('ok') !== -1;
+  return /(?:^|:\s*)ok\b/.test(String(camera));
 }

@@ -57,6 +57,56 @@ export function bytesMatch(written, read) {
   return true;
 }
 
+export function opfsWriteValue(bytes) {
+  if (typeof Blob === 'function') return new Blob([bytes]);
+  return bytes;
+}
+
+export async function probeOpfs(storage, opts) {
+  const options = opts || {};
+  const name = options.name || 'ces-check-1mb.bin';
+  const size = options.size == null ? ONE_MB : options.size;
+  let step = 'start';
+  try {
+    if (!storage || !storage.getDirectory) return 'unavailable';
+    step = 'getDirectory';
+    const root = await storage.getDirectory();
+    step = 'getFileHandle';
+    const handle = await root.getFileHandle(name, { create: true });
+    step = 'createWritable';
+    const writer = await handle.createWritable();
+    const written = makeBytes(size);
+    step = 'write';
+    try {
+      await writer.write(opfsWriteValue(written));
+    } catch (writeErr) {
+      await writer.write(written);
+    }
+    step = 'close';
+    await writer.close();
+    step = 'getFile';
+    const snapshot = await handle.getFile();
+    step = 'arrayBuffer';
+    const buffer = await snapshot.arrayBuffer();
+    const read = new Uint8Array(buffer);
+    step = 'removeEntry';
+    // AIUI's OPFS binding documents removeEntry(name, { recursive? }). A
+    // one-argument call throws "1 argument(s) while 2 where expected".
+    await root.removeEntry(name, { recursive: false });
+    if (bytesMatch(written, read)) return 'ok ' + formatBytes(size);
+    return 'mismatch len ' + read.length;
+  } catch (err) {
+    const errName = err && err.name ? err.name : '';
+    const message = err && err.message ? err.message : String(err);
+    return 'fail ' + step + ' ' + errName + ' ' + message;
+  }
+}
+
+function formatBytes(size) {
+  if (size === ONE_MB) return '1 MB';
+  return String(size) + ' B';
+}
+
 export function keyCode(event) {
   if (!event) return '';
   return event.code || event.key || (event.detail && event.detail.code) || '';

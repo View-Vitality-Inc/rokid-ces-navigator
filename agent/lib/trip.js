@@ -54,7 +54,7 @@ export function crossHallMessage(dest, manifest) {
   return name + ' is in ' + hall + ', booth ' + booth + '. Head there, then say where am I.';
 }
 
-export function planTrip(nav, manifest, query, here) {
+function prepareTrip(nav, manifest, query, here) {
   const destination = query && query.destination ? String(query.destination).trim() : '';
   if (!destination) {
     return { status: 'error', message: 'Say a booth or brand.' };
@@ -101,25 +101,101 @@ export function planTrip(nav, manifest, query, here) {
     return { status: 'error', dest, origin, message: 'That hall has no walk route.' };
   }
 
-  const route = nav.route(dest.hall, origin.booth, dest.booth);
+  return { dest, origin };
+}
+
+function finishTrip(prepared, route) {
   if (!route || route.error) {
     return {
       status: 'error',
-      dest,
-      origin,
+      dest: prepared.dest,
+      origin: prepared.origin,
       message: 'Could not route: ' + ((route && route.error) || 'unknown'),
     };
   }
 
   return {
     status: 'route',
-    dest,
-    origin,
-    target: dest,
+    dest: prepared.dest,
+    origin: prepared.origin,
+    target: prepared.dest,
     route,
     steps: route.steps,
     stepIndex: 0,
   };
+}
+
+export function planTrip(nav, manifest, query, here) {
+  const prepared = prepareTrip(nav, manifest, query, here);
+  if (prepared.status) return prepared;
+  return finishTrip(prepared, nav.route(prepared.dest.hall, prepared.origin.booth, prepared.dest.booth));
+}
+
+function yieldTick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function prepareTripAsync(nav, manifest, query, here) {
+  const destination = query && query.destination ? String(query.destination).trim() : '';
+  if (!destination) {
+    return { status: 'error', message: 'Say a booth or brand.' };
+  }
+  await yieldTick();
+  const dest = nav.locateByName(destination, here && here.hall);
+  if (!dest) {
+    return { status: 'error', message: 'No match for ' + destination + '.' };
+  }
+  if (dest.ambiguous) {
+    return {
+      status: 'choices',
+      message: 'Did you mean ' + shortName(dest.name) + '?',
+      dest,
+      choices: [dest].concat(dest.alternatives || []).slice(0, 3),
+    };
+  }
+
+  let origin = null;
+  const fromName = query && query.from ? String(query.from).trim() : '';
+  if (fromName) {
+    await yieldTick();
+    origin = nav.locateByName(fromName, dest.hall);
+  } else if (here && here.booth && here.hall) origin = here;
+
+  if (!origin) {
+    return {
+      status: 'need-from',
+      dest,
+      target: dest,
+      message: 'Say where you are, then I can guide you.',
+    };
+  }
+
+  if (origin.hall !== dest.hall) {
+    return {
+      status: 'cross-hall',
+      dest,
+      origin,
+      target: dest,
+      message: crossHallMessage(dest, manifest),
+    };
+  }
+
+  const hallMeta = nav.hallMeta && nav.hallMeta[dest.hall];
+  if (hallMeta && hallMeta.routable === false) {
+    return { status: 'error', dest, origin, message: 'That hall has no walk route.' };
+  }
+
+  return { dest, origin };
+}
+
+export async function planTripAsync(nav, manifest, query, here) {
+  const prepared = await prepareTripAsync(nav, manifest, query, here);
+  if (prepared.status) return prepared;
+  await yieldTick();
+  const route = typeof nav.routeAsync === 'function'
+    ? await nav.routeAsync(prepared.dest.hall, prepared.origin.booth, prepared.dest.booth)
+    : nav.route(prepared.dest.hall, prepared.origin.booth, prepared.dest.booth);
+  return finishTrip(prepared, route);
 }
 
 export function snapshotHere(match) {

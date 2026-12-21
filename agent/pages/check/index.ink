@@ -1,7 +1,7 @@
 <script def>
 {
   "navigationBarTitleText": "Device check",
-  "description": "Runs CES Navigator device checks on the glasses. Use when the wearer asks to run the device check, probe the glasses, or open CES Navigator checks. Accepts an optional note.",
+  "description": "Runs CES Navigator device checks on the glasses. Use only when the wearer asks to run the device check or probe the glasses. Do not open this page when the wearer opens CES Navigator. Accepts an optional note.",
   "schema": {
     "data": {
       "type": "object",
@@ -21,13 +21,13 @@ import {
   readInkVersion,
   describeQuery,
   makePayload,
-  makeBytes,
-  bytesMatch,
+  probeOpfs,
   keyCode,
   isConfirm,
   isBack,
 } from '../../lib/device-check.js';
 import { persistCheck } from '../../lib/session.js';
+import { queryField } from '../../lib/page-args.js';
 
 const LS_KEY = 'ces-check-1mb';
 const OPFS_NAME = 'ces-check-1mb.bin';
@@ -47,7 +47,8 @@ export default {
 
   onLoad(query) {
     const ink = readInkVersion(typeof navigator !== 'undefined' ? navigator : null);
-    const voice = describeQuery(query);
+    const note = queryField(query, 'note');
+    const voice = describeQuery(note ? { note } : query);
     this._ink = ink;
     this._voice = voice;
     this.setData({
@@ -105,26 +106,8 @@ export default {
   },
 
   async probeOpfs() {
-    try {
-      if (!navigator.storage || !navigator.storage.getDirectory) {
-        return 'unavailable';
-      }
-      const root = await navigator.storage.getDirectory();
-      const handle = await root.getFileHandle(OPFS_NAME, { create: true });
-      const writer = await handle.createWritable();
-      const written = makeBytes(ONE_MB);
-      await writer.write(written);
-      await writer.close();
-      const snapshot = await handle.getFile();
-      const buffer = await snapshot.arrayBuffer();
-      const read = new Uint8Array(buffer);
-      await root.removeEntry(OPFS_NAME);
-      if (bytesMatch(written, read)) return 'ok 1 MB';
-      return 'mismatch len ' + read.length;
-    } catch (err) {
-      const name = err && err.name ? err.name : '';
-      return 'fail ' + name + ' ' + (err && err.message ? err.message : String(err));
-    }
+    const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+    return probeOpfs(storage, { name: OPFS_NAME, size: ONE_MB });
   },
 
   async runInteractiveChecks() {
@@ -206,7 +189,7 @@ export default {
           ],
         },
       ]);
-      const clipped = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const clipped = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 42);
       return clipped ? 'ok ' + clipped : 'empty';
     } catch (err) {
       return 'fail ' + (err && err.message ? err.message : String(err));
@@ -279,6 +262,7 @@ async function blobToDataUrl(blob) {
   margin-bottom: 8px;
 }
 .line {
+  width: 100%;
   font-size: 15px;
   color: rgba(64,255,94,0.60);
   margin-bottom: 4px;

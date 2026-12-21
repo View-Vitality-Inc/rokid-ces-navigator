@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createNav } from '../lib/navcore.js';
-import { planTrip, hudFromStep } from '../agent/lib/trip.js';
+import { planTrip, planTripAsync, hudFromStep } from '../agent/lib/trip.js';
+import { createNav as createAgentNav } from '../agent/lib/navcore.js';
 import { clipWords, timedGateMs, speakOnce } from '../agent/lib/speech.js';
-import { isAdvance, isRetreat, keyCode } from '../agent/lib/keys.js';
+import { isAdvance, isRetreat, keyCode, pickerDelta, createGestureGate } from '../agent/lib/keys.js';
+import { decodeGrid } from '../agent/lib/navcore.js';
 
 const read = (p) => JSON.parse(fs.readFileSync(new URL('../data/dist/' + p, import.meta.url)));
 const manifest = read('manifest.json');
@@ -35,6 +37,34 @@ assert.equal(isRetreat('Backspace'), true);
 assert.equal(isRetreat('ArrowUp'), true);
 assert.equal(isAdvance('GlobalHook'), false);
 assert.equal(keyCode({ code: 'Enter' }), 'Enter');
+assert.equal(keyCode({ detail: { code: 'ArrowDown' } }), 'ArrowDown');
+assert.equal(pickerDelta('ArrowDown'), 1);
+assert.equal(pickerDelta('ArrowUp'), -1);
+assert.equal(pickerDelta('Enter'), 0);
+
+const gate = createGestureGate(350);
+assert.equal(gate.allowConfirm(1000), true);
+assert.equal(gate.allowConfirm(1100), false);
+assert.equal(gate.allowConfirm(1400), true);
+assert.equal(gate.allowMove(1000), true);
+assert.equal(gate.allowMove(1040), false);
+assert.equal(gate.allowMove(1300), true);
+
+const hallB = read('halls/B.json');
+const cells = decodeGrid(hallB.grid);
+assert.equal(cells.length, hallB.grid.cols * hallB.grid.rows);
+
+const agentNav = createAgentNav(read('exhibitors.json'), manifest);
+agentNav.addHall(hallB);
+assert.equal(agentNav.locateByName('Rokid').booth, '20821');
+assert.equal(agentNav.locateByName('Insta360', 'B').booth, '20154');
+assert.equal(agentNav.search('rokid glasses')[0].name, 'Rokid');
+assert.equal(agentNav.search('Insta 360')[0].name, 'Insta360');
+const asyncPlan = await planTripAsync(agentNav, manifest, { destination: 'Rokid', from: 'Insta360' }, null);
+assert.equal(asyncPlan.status, 'route');
+assert.equal(asyncPlan.steps[0].text, plan.steps[0].text);
+assert.equal(asyncPlan.steps[asyncPlan.steps.length - 1].text, plan.steps[plan.steps.length - 1].text);
+assert.equal(asyncPlan.route.distanceFt, plan.route.distanceFt);
 
 const spoken = await speakOnce('Face XReal and walk 30 ft.', {
   wait: async () => {},

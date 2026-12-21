@@ -20,8 +20,10 @@ import { ensureSession, ensureHall, persistHere, cameraCheckPassed } from '../..
 import { resolveBrand, parseSignJson, matchSign, hereMessage } from '../../lib/locate.js';
 import { snapshotHere } from '../../lib/trip.js';
 import { speakOnce } from '../../lib/speech.js';
-import { keyCode, isAdvance, isRetreat } from '../../lib/keys.js';
+import { keyCode, isAdvance, isRetreat, pickerDelta, createGestureGate } from '../../lib/keys.js';
 import { shortName } from '../../lib/navcore.js';
+import { DEMO_BRANDS, queryField, pickRows, moveIndex, navigateUrl } from '../../lib/page-args.js';
+import { createPageListener, spokenQuery } from '../../lib/listen.js';
 
 export default {
   data: {
@@ -32,33 +34,26 @@ export default {
     selected: 0,
     selectedLabel: '',
     hint: 'Click to confirm',
+    typed: '',
+    picking: false,
   },
 
   async onLoad(query) {
     this._choices = [];
     this._match = null;
+    this._picking = false;
+    this._gate = createGestureGate(350);
+    this.prepareListen();
     try {
       const app = getApp();
       this._state = await ensureSession(app);
-      const brand = query && query.brand ? String(query.brand).trim() : '';
+      const brand = queryField(query, 'brand');
       this._queryBrand = brand;
       if (brand) {
         await this.locateByBrand(brand);
         return;
       }
-      if (cameraCheckPassed(this._state)) {
-        this.setData({
-          status: 'Camera ready',
-          detail: 'Click to read the sign, or say the brand.',
-          hint: 'Click to capture',
-        });
-        return;
-      }
-      this.setData({
-        status: 'Say the brand',
-        detail: 'Camera locate waits for the device check.',
-        hint: '',
-      });
+      this.showBrandPicker();
     } catch (err) {
       this.setData({ status: 'Unavailable', detail: 'Could not load booth data.', hint: '' });
     }
@@ -66,19 +61,85 @@ export default {
 
   onKeyDown(event) {
     const code = keyCode(event);
-    if (code === 'ArrowDown') this.move(1);
-    else if (code === 'ArrowUp') this.move(-1);
-    else if (isAdvance(code)) this.confirm();
+    const delta = pickerDelta(code);
+    if (delta) {
+      if (this._gate.allowMove()) this.move(delta);
+    } else if (code === 'Enter') {
+      this.startListen();
+      this.confirm();
+    }
     else if (isRetreat(code) && code === 'Backspace') this.cancelChoices();
   },
 
   onKeyUp(event) {
     const code = keyCode(event);
-    if (isAdvance(code) || isRetreat(code)) event.preventDefault();
+    const delta = pickerDelta(code);
+    if (delta && this._gate.allowMove()) this.move(delta);
+    if (isAdvance(code) || isRetreat(code) || delta) {
+      event.preventDefault();
+    }
   },
 
   onTap() {
+    this.startListen();
     this.confirm();
+  },
+
+  onVoiceWakeup(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    this.startListen();
+  },
+
+  onUnload() {
+    if (this._listen) this._listen.abort();
+  },
+
+  prepareListen() {
+    this._listen = createPageListener({
+      onFinal: (text) => this.onSpoken(text),
+      onError: (event) => console.log('[ces-locate] speech', event && event.error, event && event.message),
+    });
+  },
+
+  startListen() {
+    if (!this._listen) this.prepareListen();
+    const started = this._listen.start();
+    if (!started.ok) console.log('[ces-locate] speech', started.error);
+  },
+
+  async onSpoken(text) {
+    const brand = spokenQuery(text);
+    if (!brand || !this._state) return;
+    this._picking = false;
+    this._queryBrand = brand;
+    await this.locateByBrand(brand);
+  },
+
+  handleInput(event) {
+    const typed = event && event.detail ? String(event.detail.value || '') : '';
+    this.setData({ typed });
+  },
+
+  showBrandPicker() {
+    this._picking = true;
+    this._choices = DEMO_BRANDS.map((name) => ({ name, booth: '', hall: '' }));
+    const cameraReady = cameraCheckPassed(this._state);
+    if (cameraReady) this._choices.push({ name: 'Read the sign', camera: true });
+    this.setData({
+      status: 'Say the brand',
+      detail: cameraReady
+        ? 'Pick a brand, type one, or read the sign.'
+        : 'Camera locate waits for the device check.',
+      choices: this._choices.map((choice, index) => ({
+        label: choice.name,
+        on: index === 0,
+      })),
+      selected: 0,
+      selectedLabel: 'Selected: ' + this._choices[0].name,
+      hint: 'Swipe to choose, click to confirm',
+      typed: '',
+      picking: true,
+    });
   },
 
   async locateByBrand(brand) {
@@ -93,6 +154,7 @@ export default {
       return;
     }
     if (result.status === 'choices') {
+      this._picking = false;
       this._choices = result.choices;
       this.setData({
         status: 'Did you mean',
@@ -104,6 +166,7 @@ export default {
         selected: 0,
         selectedLabel: 'Selected: ' + labelChoice(result.choices[0]),
         hint: 'Swipe to choose, click to confirm',
+        picking: false,
       });
       await speakOnce('Which booth are you at?');
       return;
@@ -113,20 +176,47 @@ export default {
       detail: result.message,
       choices: [],
       hint: 'Say the brand',
+      picking: false,
     });
     await speakOnce('Say the brand name.');
   },
 
   move(delta) {
     if (!this._choices.length) return;
-    const next = Math.max(0, Math.min(this.data.selected + delta, this._choices.length - 1));
+    const next = moveIndex(this.data.selected, delta, this._choices.length);
+    const choice = this._choices[next];
     this.setData({
       selected: next,
-      selectedLabel: 'Selected: ' + labelChoice(this._choices[next]),
+      selectedLabel: 'Selected: ' + (this._picking ? choice.name : labelChoice(choice)),
+      choices: this._choices.map((item, index) => ({
+        label: this._picking ? item.name : labelChoice(item),
+        on: index === next,
+      })),
     });
   },
 
   async confirm() {
+    if (!this._gate.allowConfirm()) return;
+    const typed = String(this.data.typed || '').trim();
+    if (typed) {
+      this._picking = false;
+      this._queryBrand = typed;
+      await this.locateByBrand(typed);
+      return;
+    }
+    if (this._picking && this._choices.length) {
+      const choice = this._choices[this.data.selected];
+      this._picking = false;
+      if (choice && choice.camera) {
+        this._queryBrand = '';
+        await this.locateByCamera();
+        return;
+      }
+      const brand = choice && choice.name;
+      this._queryBrand = brand;
+      await this.locateByBrand(brand);
+      return;
+    }
     if (this._choices.length) {
       await this.acceptMatch(this._choices[this.data.selected]);
       return;
@@ -138,12 +228,14 @@ export default {
 
   cancelChoices() {
     this._choices = [];
-    this.setData({ choices: [], status: 'Say the brand', detail: '', hint: '' });
+    this._match = null;
+    this.showBrandPicker();
   },
 
   async acceptMatch(match) {
     this._match = match;
     this._choices = [];
+    this._picking = false;
     if (match.hall) await ensureHall(this._state, match.hall);
     persistHere(this._state, snapshotHere(match));
     this.setData({
@@ -151,12 +243,14 @@ export default {
       detail: hereMessage(match),
       choices: [],
       hint: this._state.target ? 'Opening route' : 'Located',
+      picking: false,
+      typed: '',
     });
     await speakOnce('You are at ' + shortName(match.name) + '.');
     if (this._state.target && (this._state.target.name || this._state.target.booth)) {
       const dest = this._state.target.name || this._state.target.booth;
       wx.navigateTo({
-        url: '/pages/navigate/index?destination=' + encodeURIComponent(dest),
+        url: navigateUrl(dest, match.name || match.booth),
       });
     }
   },
@@ -254,9 +348,10 @@ async function readSign(dataUrl, started) {
     <text class="title">{{title}}</text>
     <text class="status">{{status}}</text>
     <text class="detail">{{detail}}</text>
-    <view ink:for="{{choices}}" ink:for-item="choice" class="choice">
+    <view ink:for="{{choices}}" ink:for-item="choice" ink:key="label" class="choice {{choice.on ? 'on' : ''}}">
       <text>{{choice.label}}</text>
     </view>
+    <input ink:if="{{picking}}" class="typed" value="{{typed}}" placeholder="Brand you are at" maxLength="40" bindinput="handleInput" />
     <text class="hint">{{selectedLabel}}</text>
     <text class="hint">{{hint}}</text>
   </view>
@@ -300,6 +395,11 @@ async function readSign(dataUrl, started) {
   color: #40ff5e;
   border-color: #40ff5e;
   background-color: rgba(64,255,94,0.08);
+}
+.typed {
+  font-size: 15px;
+  color: #40ff5e;
+  margin-top: 8px;
 }
 .hint {
   font-size: 15px;

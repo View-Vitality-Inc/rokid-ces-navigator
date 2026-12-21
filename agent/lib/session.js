@@ -43,7 +43,7 @@ export function persistCheck(state, check) {
 export function cameraCheckPassed(state) {
   const check = (state && state.lastCheck) || readJson(CHECK_KEY);
   const camera = check && (check.camera || check.cameraLine);
-  return typeof camera === 'string' && camera.indexOf('ok') !== -1;
+  return typeof camera === 'string' && /(?:^|:\s*)ok\b/.test(camera);
 }
 
 function restorePersisted(state) {
